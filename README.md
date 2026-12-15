@@ -1,0 +1,345 @@
+# Open40VPN
+
+**Current development version: 2.5.0.**
+
+**Free, open-source SSL VPN and IPsec remote access for Linux.**
+
+We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on FortiGate compatibility, modern authentication, connection automation and practical diagnostics.
+
+The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. The client itself does not require a FortiClient EMS license; organizational VPN access and authentication policies still apply.
+
+[Releases](https://github.com/themehdi/Open40VPN/releases) · [Issues](https://github.com/themehdi/Open40VPN/issues)
+
+> **Development status:** The latest enhancements on main are experimental and require runtime and live FortiGate validation before production use.
+
+**Quick links:** [Install](#installation) · [**Uninstall**](#uninstall) · [Build from source](#build-from-source) · [Releases](https://github.com/themehdi/Open40VPN/releases)
+
+## Contents
+
+- [Features](#features)
+- [Compatibility](#compatibility)
+- [Installation](#installation)
+  - [One-command source installation](#one-command-source-installation)
+- [Uninstall](#uninstall)
+- [Build from source](#build-from-source)
+- [Getting started](#getting-started)
+  - [Import FortiClient XML](#import-forticlient-xml)
+  - [Connection automation](#connection-automation)
+  - [System tray](#system-tray)
+- [Embedded SAML browser](#embedded-saml-browser-experimental)
+- [Live tunnel statistics](#live-tunnel-statistics)
+- [Security](#security)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Documentation](#documentation)
+- [Acknowledgments](#acknowledgments)
+- [License](#license)
+
+## Features
+
+- SSL VPN with username/password or SAML/SSO.
+- IPsec IKEv1 with PSK, XAuth, NAT-T and Mode Config.
+- IPsec IKEv2 SAML/SSO via the system browser, with an optional experimental embedded browser.
+- Negotiated IPsec split tunneling and split DNS; optional SSL split DNS using systemd-resolved.
+- Configurable IKE/ESP proposals, DH groups, PFS and lifetimes.
+- Persistent VPN profiles, default connection, JSON import/export and encrypted backup/restore.
+- Experimental direct FortiClient XML bulk import with preview and duplicate-name handling.
+- System tray quick-connect profile selection, reconnect and disconnect.
+- Experimental per-profile auto-reconnect, bounded Always Up recovery and auto-connect at desktop login.
+- Optional secure keyring storage of IPsec credentials.
+- Network diagnostics, redacted logs and exportable support reports.
+
+## Compatibility
+
+| Platform or feature | Status |
+| --- | --- |
+| Ubuntu 24.04 LTS amd64 | Primary target |
+| Debian 13 amd64 | Validation target; renamed build retest pending |
+| Ubuntu 26.04 LTS amd64 | Experimental source builds; not live validated |
+| Other Linux distributions | Not supported yet |
+| SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
+| XML import and connection automation | Experimental |
+| Embedded SAML browser | Experimental, IKEv2 SAML source installs |
+| Live VPN traffic dashboard | Experimental |
+| IKEv2 session resumption | Research required |
+| Windows and macOS | Not supported |
+
+Compatibility depends on FortiOS, gateway configuration, identity provider policy and installed VPN components. The existing VPN backend has upstream live-test history, but our new enhancements have not completed integration testing.
+
+## Installation
+
+Check [Releases](https://github.com/themehdi/Open40VPN/releases) for packages published by this repository. No independently built package containing the new features has been verified yet.
+
+### One-command source installation
+
+**Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13 — amd64.**
+
+Run the same command on any listed distribution from a regular desktop terminal with curl installed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-resolved --disable-idle-strongswan
+```
+
+Review [install.sh](install.sh) before executing downloaded code with sudo access.
+The installer automatically detects the distribution, selects native Python and matching strongSwan source, waits for APT locks, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
+
+Ubuntu 24.04 and Debian 13 are target distributions; this renamed source snapshot requires fresh installation and live VPN validation. Ubuntu 26.04 remains experimental and is the only target requiring `--experimental`. Do not reuse a package across distributions.
+
+The flags authorize the experimental Ubuntu 26.04 target, installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
+
+Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
+
+To skip compilation with an existing trusted Ubuntu 24.04 package, use
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.0-1_amd64.deb`.
+The packaged build uses the system browser. For optional embedded SAML in a development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
+
+## Uninstall
+
+**One-command uninstall — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13.**
+
+
+Disconnect the VPN and completely exit Open40VPN, including the system tray. Then run as your normal desktop user:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/uninstall.sh -o open40vpn-uninstall.sh && bash open40vpn-uninstall.sh
+```
+
+Review [uninstall.sh](uninstall.sh) before running downloaded code with sudo access.
+
+> [!NOTE]
+> The renamed uninstaller requires live validation. Open40VPN profiles and saved credentials are designed to be preserved.
+
+The uninstaller purges only the Open40VPN Debian package, including its packaged helper, launcher, native plugin and package-owned AppArmor snippet. It removes the current user's Open40VPN autostart entry, but preserves VPN profiles, settings, saved credentials and exported backups. It refuses to proceed if Open40VPN is running or private VPN recovery state remains. A development helper installation must be handled separately.
+
+Shared dependencies (strongSwan, systemd-resolved, Python and system libraries) are retained. The uninstaller does not change DNS, re-enable disabled VPN services or run APT autoremove. For a fully clean dependency and initial resolver test, use a fresh VM or snapshot.
+
+## Build from source
+
+For developers who prefer to build manually rather than use the one-command installer. Build on the target distribution itself (amd64). Ubuntu 26.04 remains experimental.
+
+#### 1. Install the distribution's Python and Qt prerequisites
+
+**Ubuntu 24.04 LTS — Python 3.12**
+
+```bash
+sudo apt update
+sudo apt-get --no-remove install python3.12 python3.12-venv libglib2.0-0
+```
+
+**Ubuntu 26.04 LTS — Python 3.14 (experimental)**
+
+```bash
+sudo apt update
+sudo apt-get --no-remove install python3 python3-venv libglib2.0-0t64
+```
+
+**Debian 13 (Trixie) — Python 3.13**
+
+```bash
+sudo apt update
+sudo apt-get --no-remove install python3 python3-venv libglib2.0-0t64
+```
+
+#### 2. Install shared build and runtime prerequisites
+
+On all three distributions:
+
+```bash
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install \
+  ca-certificates git build-essential binutils dpkg-dev pkg-config \
+  autoconf automake libssl-dev gzip xz-utils iproute2 apparmor \
+  xdg-utils gnome-keyring pkexec ppp libxcb-cursor0 libegl1 libgl1 \
+  libdbus-1-3 libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 \
+  libxcb1 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+  libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 \
+  libxcb-xfixes0 libx11-6 libxext6 libxrender1
+```
+
+Before installing strongSwan dependencies, check whether the host already uses `charon-systemd`. Standalone `strongswan-charon` may conflict with it. Do not replace an existing system VPN deployment without reviewing and explicitly migrating it.
+
+```bash
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install \
+  strongswan-charon strongswan strongswan-swanctl \
+  libcharon-extra-plugins libcharon-extauth-plugins
+```
+
+The native build uses the matching distribution strongSwan libraries and source headers. Ubuntu 24.04 uses the 5.9.13 build path; Debian 13 and Ubuntu 26.04 use authenticated matching distribution source packages in the supported 6.0.x family. The build stops if the library version is incompatible.
+
+#### 3. Clone, test and build (all distributions)
+
+Run as your ordinary user, not root:
+
+```bash
+git clone https://github.com/themehdi/Open40VPN.git
+cd Open40VPN
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+ruff check src tests
+python -m pytest
+deactivate
+./scripts/build-deb.sh
+```
+
+The development extra includes full PySide6, including the optional embedded SAML browser. The packaged application uses PySide6 Essentials and the system browser. The build script selects the native distribution interpreter automatically. Compiler, dependency or test failures should be investigated before deploying the resulting package.
+
+#### 4. Inspect and install the locally built package
+
+For this development version:
+
+```bash
+python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.5.0-1_amd64.deb
+bash scripts/inspect-deb.sh dist/open40vpn_2.5.0-1_amd64.deb
+```
+
+VPN DNS management requires a working `systemd-resolved` service. If it is not active, review the host's DNS setup before installing or activating it; doing so can change `/etc/resolv.conf`. The one-command installer provides DNS checks and a rollback attempt on failure. For a manual installation, ensure DNS is operational first.
+
+```bash
+resolvectl status
+getent hosts github.com
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.5.0-1_amd64.deb
+```
+
+Use the actual generated filename if building another version. Never transfer the package to a different distribution.
+
+Check for existing IKE listeners before using IPsec:
+
+```bash
+sudo ss -lunp '( sport = :500 or sport = :4500 )'
+sudo ipsec statusall
+```
+
+If the newly installed `strongswan-starter.service` owns the ports, only disable it after verifying there are no configured connections or active security associations and confirming that it is not needed by another application. Never stop an unknown or active VPN daemon.
+
+Launch from a regular local desktop session:
+
+```bash
+open40vpn
+```
+
+For development GUI testing, run `python -m open40vpn` inside the virtual environment. The matching installed privileged helper and polkit policy are required for live VPN connectivity. Never run the GUI as root.
+
+See [development instructions](docs/en/development.md) and [packaging instructions](packaging/README.md) for additional details. An independent signed APT channel has not been established.
+
+## Software updates
+
+In About, select **Stable releases** or **Development (main)**, click **Check for updates**, then **Download & Install Update** when available. The packaged desktop app closes after confirmation and launches a separate terminal for administrator authorization and progress. It refuses active VPN state and upgrades in place without deleting profiles. Development builds compile the exact detected Git commit; stable updates require a matching distribution package and GitHub SHA-256 digest. No binary is installed from a different distribution. Source checkout and APT-managed installations continue to use their own update procedures.
+
+This new GUI workflow requires live validation. Automatic checking only notifies; it never installs without confirmation. Source previews are not stable binary releases.
+
+## Getting started
+
+This application uses its own configuration, credential, and package namespace. Install on a clean test system or remove a conflicting VPN client first. Import a supported XML configuration or create a profile and enter credentials separately. Do not assume that backups from other applications are compatible. Do not publish real VPN configuration or authentication logs.
+
+The new package uses a separate configuration directory and keyring namespace. Export existing profiles and backups before switching. Legacy profile exports and backup payloads can be read; saved keyring credentials may need to be entered again.
+
+Open **Profiles → New profile**, select the VPN type, enter the settings supplied by your network administrator and save. Select **Connect** and complete any required SAML/MFA sign-in. Enter the IPsec PSK separately, optionally saving it in the secure desktop keyring.
+
+### Import FortiClient XML
+
+1. Export a readable XML configuration from FortiClient or EMS.
+2. Open **Profiles → Import** and select the XML file.
+3. Review the profile count and gateways in the preview.
+4. Confirm import. Existing profiles are not overwritten.
+5. Enter required PSKs separately, review settings and test connectivity. IKE uses UDP 500 (NAT-T UDP 4500); SAML uses its separately configured TCP port. For profiles imported before 2.4.0, correct the IKE port to 500 without changing the SAML port.
+
+The experimental importer targets IKEv2 SAML/SSO with PSK, UDP and Mode Config. It maps supported fields such as gateway, local ID, SAML port, proposals, DH/PFS groups and lifetimes. Input is limited to 8 MiB and 200 IPsec connections; DTDs and entity declarations are rejected. Unsupported IPsec configurations reject the batch before saving.
+
+Fully encrypted exports, SSL/IKEv1 XML import, passwords, PSKs, tokens, scripts, certificate exceptions, client-side routing/DNS overrides, session resumption and EMS policies are not supported by the importer. Real-world XML compatibility remains to be verified.
+
+### Connection automation
+
+Select a profile on the Connection page and open **Connection automation**.
+
+| Recovery policy | Behavior |
+| --- | --- |
+| Use global setting | Follow the global auto-reconnect preference |
+| Off | Disable automatic recovery |
+| Reconnect on tunnel loss | Recover after unexpected disconnection |
+| Always Up (bounded recovery) | Also retry selected transient recovery failures within the retry limit |
+
+IPsec recovery requires saved credentials. Manual Disconnect and Quit stop recovery. SAML, MFA and certificate approval remain required when applicable. Always Up is not an enforced enterprise policy or kill switch.
+
+To enable login connectivity, select **Connect this profile at desktop login** and enable application autostart in Settings. Only one profile can be selected. If autostart was enabled before this change, toggle it off and on to refresh the launcher. Interactive authentication may still be required.
+
+### System tray
+
+On supported desktops, choose **Connect to profile** from the tray menu to select a VPN directly. Disconnect, reconnect and quit are also available. Quick connect does not replace an active tunnel.
+
+## Embedded SAML browser (experimental)
+
+For an IKEv2 SAML profile, open **Connection automation** and enable **Use embedded
+SAML browser**. The default remains the system browser. This is the existing
+external-browser bootstrap flow hosted in a private Qt WebEngine window, not
+Fortinet's native embedded-auth protocol. It requires Qt WebEngine in the Python
+environment; the current Essentials-only Debian bundle does not include it.
+Install the optional embedded extra (or dev extra) for full PySide6 support. TLS errors are
+rejected; downloads, file selection and new windows are disabled. Only the
+registered loopback callback may use plain HTTP. Closing the window cancels
+the current sign-in. If your provider requires a system browser, disable the
+option and reconnect; never bypass its authentication policy.
+
+## Live tunnel statistics
+
+The Connection page shows elapsed connection time, received/transmitted bytes and
+sampled KiB/s rates every two seconds. IPsec uses the private strongSwan daemon;
+SSL uses the observed PPP interface verified against its assigned IPv4 address.
+Unavailable counters are not shown as zero. IPsec counters represent active SAs,
+not guaranteed lifetime totals; rates restart when counters decrease after rekeying.
+A matching updated helper is required. No network-wide traffic is collected.
+This feature is experimental and needs live Linux VPN validation.
+
+## Security
+
+The GUI stays unprivileged. A polkit-authorized helper handles privileged networking using strongSwan and openfortivpn.
+
+- Saved IPsec secrets use Secret Service with no plaintext fallback.
+- Profile JSON and ordinary profile exports exclude credentials.
+- Certificate verification is not silently disabled.
+- Encrypted backups may contain saved IPsec secrets; protect backup files and passphrases.
+- Application-owned IPsec uses an isolated charon/VICI instance and does not stop unrelated IKE services automatically.
+- Diagnostic reports are designed to redact secrets; inspect them before sharing.
+
+See [security documentation](docs/en/security.md) and [security reporting](SECURITY.md). The new enhancements have not undergone an independent security audit.
+
+## Troubleshooting
+
+Use **Diagnostics → Run diagnostics** and the Logs page to investigate connection failures. If UDP/500 or UDP/4500 is occupied by another IKE daemon, application IPsec cannot start. For SSL SAML, verify that the effective openfortivpn binary supports `--saml-login`. SSL split DNS requires systemd-resolved and a compatible helper.
+
+When reporting an issue, include the Linux distribution, build version, VPN type, FortiOS version if known, and a sanitized diagnostic report. Never publish real credentials, tokens or confidential network configurations.
+
+## Roadmap
+
+- Complete testing of XML import, tray quick connect and connection automation.
+- Validate live tunnel counters and rates on SSL VPN and IPsec, including rekeying.
+- Validate optional embedded SAML authentication and Entra ID Conditional Access compatibility.
+- Investigate FortiGate-compatible IKEv2 session resumption.
+- Improve network-change recovery, sleep recovery, diagnostics and Linux distribution coverage.
+- Establish independent package builds and a secure release/update channel.
+
+## Documentation
+
+- [English documentation](docs/en/)
+- [Polish documentation](docs/pl/)
+- [Backup and restore](docs/en/backup.md)
+- [Known limitations](docs/en/limitations.md)
+- [Packaging](packaging/README.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+
+Historical version references in inherited documentation describe upstream development. This renamed build requires fresh validation.
+
+## Acknowledgments
+
+This is a modified GPL source snapshot, rebranded on 2026-12-15. It is not the original author's release.
+
+Special thanks to [**TimeWizard007**](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) for the original project and its foundation, and to the [**strongSwan project**](https://www.strongswan.org/) and [openfortivpn](https://github.com/adrienverge/openfortivpn) for their open-source VPN engines.
+
+Our development builds on that foundation with FortiClient XML interoperability, connection automation and desktop usability improvements. Original copyright notices are preserved. This repository contains a modified source snapshot with independent Git history.
+
+## License
+
+[GNU General Public License v3.0 or later](LICENSE).
+
+This independent project is not affiliated with, endorsed by or sponsored by Fortinet. Fortinet, FortiGate and FortiClient are trademarks of their respective owners.

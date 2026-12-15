@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Standalone distro-aware source installer for amd64. Never run the GUI or build as root.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+unset VIRTUAL_ENV PYTHONPATH PYTHONHOME
+REPO=https://github.com/themehdi/Open40VPN.git
+ALLOW_DISABLE=0
+DEB=""
+EXPERIMENTAL=0
+ENABLE_RESOLVED=0
+REVISION=""
+die() { printf "Error: %s\n" "$*" >&2; exit 1; }
+usage() {
+  cat <<'EOF'
+Usage: bash open40vpn-install.sh [--source | --deb PATH] [--experimental]
+       [--disable-idle-strongswan] [--enable-resolved]
+Build locally on Ubuntu 24.04 and Debian 13 amd64; Ubuntu 26.04 is experimental.
+--source                    Build for the detected distribution (default).
+--revision SHA              Build an exact Git commit instead of main.
+--deb PATH                  Use a trusted matching Ubuntu 24.04 package only.
+--experimental              Allow unvalidated Ubuntu 26.04 builds.
+--enable-resolved           Consent to installing systemd-resolved if missing.
+--disable-idle-strongswan   Consent to disable an empty, idle system daemon.
+Without this flag the installer asks before disabling the system service.
+EOF
+}
+while (($#)); do
+  case "$1" in
+    --source) DEB=""; shift ;;
+    --revision) (($# >= 2)) || die "Missing revision"; REVISION="$2"; shift 2 ;;
+    --experimental) EXPERIMENTAL=1; shift ;;
+    --enable-resolved) ENABLE_RESOLVED=1; shift ;;
+    --deb) (($# >= 2)) || die "Missing package path"; DEB="$(realpath "$2")"; shift 2 ;;
+    --disable-idle-strongswan) ALLOW_DISABLE=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "Unknown option: $1" ;;
+  esac
+done
+[[ -z $REVISION || $REVISION =~ ^[0-9a-f]{40}$ ]] || die "Invalid revision."
+[[ $EUID -ne 0 ]] || die "Run as your ordinary desktop user, not sudo."
+. /etc/os-release
+TARGET="${ID:-unknown}-${VERSION_ID:-unknown}"
+case "$TARGET" in
+  ubuntu-24.04) PYTHON_PACKAGE=python3.12 ;;
+  debian-13)
+    PYTHON_PACKAGE=python3
+    [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
+    ;;
+  ubuntu-26.04)
+    ((EXPERIMENTAL)) || die "Experimental target $TARGET: rerun with --experimental."
+    PYTHON_PACKAGE=python3
+    [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
+    echo "WARNING: $TARGET is experimental; clean installer and broader VPN validation are pending."
+    ;;
+  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, and experimental Ubuntu 26.04." ;;
+esac
+echo "Detected target: $TARGET"
+[[ $(dpkg --print-architecture) == amd64 ]] || die "amd64 is required."
+command -v sudo >/dev/null || die "sudo is required."
+if [[ -n $DEB && ! -f $DEB ]]; then die "Package not found: $DEB"; fi
+if pgrep -f "python[^ ]* -m open40vpn|/usr/libexec/open40vpn/vpn-helper" >/dev/null; then
+  die "Disconnect and close Open40VPN before installing."
+fi
+sudo -v
+WORK="$(mktemp -d /tmp/open40vpn-install.XXXXXXXX)"
+chmod 0755 "$WORK"
+cleanup() {
+  rc=$?
+  if ((rc == 0)); then rm -rf -- "$WORK"; else
+    printf "Installation stopped. Build files retained at %s\n" "$WORK" >&2
+  fi
+}
+trap cleanup EXIT
+apt=(sudo apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 -o Acquire::http::No-Cache=true -o Acquire::https::No-Cache=true)
+# Do not let APT replace an existing system VPN daemon implicitly.
+if [[ "$(dpkg-query -W -f='${db:Status-Status}' charon-systemd 2>/dev/null || true)" == installed ]]; then
+  die "charon-systemd is installed. Standalone strongswan-charon is required. Review and explicitly migrate the existing daemon before retrying; no packages were changed."
+fi
+# Do not overwrite a native plugin owned by a different Debian package.
+plugin=/usr/lib/ipsec/plugins/libstrongswan-fvl-forticlient-vid.so
+if [[ -e $plugin ]]; then
+  owner="$(dpkg-query -S "$plugin" 2>/dev/null || true)"
+  [[ $owner == "open40vpn: $plugin" || $owner == "open40vpn:amd64: $plugin" ]] ||
+    die "A different installation owns the native VPN plugin. Remove or migrate it before retrying."
+fi
+echo "[1/5] Refreshing APT and installing prerequisites"
+"${apt[@]}" -o APT::Update::Error-Mode=any update
+"${apt[@]}" --no-remove install -y ca-certificates git python3 iproute2 apparmor xdg-utils gnome-keyring
+if [[ -n $REVISION ]]; then
+  git init -q "$WORK/source"
+  git -C "$WORK/source" fetch --depth 1 "$REPO" "$REVISION"
+  git -C "$WORK/source" checkout --detach FETCH_HEAD
+  [[ "$(git -C "$WORK/source" rev-parse HEAD)" == "$REVISION" ]] || die "Revision mismatch."
+else
+  git clone --depth 1 --branch main "$REPO" "$WORK/source"
+fi
+cd "$WORK/source"
+echo "Source revision: $(git rev-parse HEAD)"
+echo "[2/5] Preparing Debian package"
+if [[ -z $DEB ]]; then
+  "${apt[@]}" --no-remove install -y build-essential binutils dpkg-dev pkg-config autoconf automake \
+    libssl-dev "$PYTHON_PACKAGE" "$PYTHON_PACKAGE-venv" gzip xz-utils \
+    strongswan-charon strongswan strongswan-swanctl libcharon-extra-plugins libcharon-extauth-plugins
+  dns_ready() {
+    timeout 8 resolvectl status >/dev/null 2>&1 &&
+      timeout 12 getent ahosts pypi.org >/dev/null &&
+      timeout 12 getent ahosts github.com >/dev/null
+  }
+  wait_dns() {
+    local attempt
+    for attempt in 1 2 3; do
+      if dns_ready; then return 0; fi
+      sleep 2
+    done
+    return 1
+  }
+  if ! systemctl is-active --quiet systemd-resolved; then
+    if ((!ENABLE_RESOLVED)) && [[ -t 0 ]]; then
+      echo "VPN DNS requires systemd-resolved. Installing it may change the host resolver."
+      read -r -p "Install and start systemd-resolved? [y/N] " answer || answer=""
+      case "$answer" in y|Y|yes|YES|Yes) ENABLE_RESOLVED=1 ;; esac
+    fi
+    ((ENABLE_RESOLVED)) || die "systemd-resolved is not active. Review DNS configuration or rerun with --enable-resolved."
+    timeout 12 getent ahosts github.com >/dev/null || die "Existing DNS is not working."
+    mkdir -m 0700 "$WORK/dns-before"
+    sudo cp -a -- /etc/resolv.conf "$WORK/dns-before/resolv.conf"
+    sudo cp -L -- /etc/resolv.conf "$WORK/dns-before/resolv.conf.contents"
+    was_enabled="$(systemctl is-enabled systemd-resolved 2>/dev/null || true)"
+    restore_dns() {
+      sudo systemctl stop systemd-resolved || true
+      if [[ $was_enabled != enabled && $was_enabled != enabled-runtime ]]; then
+        sudo systemctl disable systemd-resolved || true
+      fi
+      sudo cp -a --remove-destination -- "$WORK/dns-before/resolv.conf" /etc/resolv.conf
+      if command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager; then
+        sudo nmcli general reload dns-full || true
+      fi
+      if ! timeout 12 getent ahosts github.com >/dev/null; then
+        echo "Previous DNS path restored but lookup failed. Original resolver contents retained in $WORK/dns-before." >&2
+      fi
+    }
+    if ! "${apt[@]}" --no-remove install -y systemd-resolved ||
+       ! sudo systemctl enable --now systemd-resolved ||
+       ! sudo systemctl restart systemd-resolved; then
+      restore_dns
+      die "Could not install/start systemd-resolved; check DNS and the resolver journal."
+    fi
+    if command -v nmcli >/dev/null && systemctl is-active --quiet NetworkManager; then
+      sudo nmcli general reload dns-full || true
+      if ! dns_ready; then
+        dev="$(ip -4 route show default | awk 'NR==1 {for(i=1;i<NF;i++) if($i=="dev"){print $(i+1);exit}}')"
+        if [[ -n $dev ]]; then sudo nmcli device reapply "$dev" || true; fi
+      fi
+    fi
+    if ! wait_dns; then
+      restore_dns
+      die "DNS handoff failed; check resolvectl and journalctl -u systemd-resolved."
+    fi
+  else
+    wait_dns || die "systemd-resolved or DNS is not responsive; inspect the resolver before retrying."
+  fi
+  echo "systemd-resolved and build DNS verified."
+  [[ -x /usr/lib/ipsec/charon ]] || die "Standalone charon is missing."
+  bash scripts/build-deb.sh
+  versions="$(python3 scripts/check-version-consistency.py)"
+  version="$(awk '$1=="debian"{print $2}' <<<"$versions")"
+  DEB="$PWD/dist/open40vpn_${version}_amd64.deb"
+fi
+python3 scripts/check-version-consistency.py --deb "$DEB"
+[[ "$(dpkg-deb -f "$DEB" X-Open40VPN-Target)" == "$TARGET" ]] || die "Package target does not match $TARGET."
+bash scripts/inspect-deb.sh "$DEB" > "$WORK/package-inspection.log"
+echo "[3/5] Installing application, helper and desktop launcher"
+"${apt[@]}" --no-remove install --reinstall -y "$DEB"
+[[ -x /usr/lib/ipsec/charon ]] || die "Standalone charon is missing."
+if [[ -f /etc/apparmor.d/usr.sbin.swanctl ]]; then
+  sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.swanctl
+fi
+/usr/libexec/open40vpn/vpn-helper --version
+echo "[4/5] Checking IKE port availability"
+listeners() { sudo ss -Hlunp '( sport = :500 or sport = :4500 )'; }
+ports="$(listeners)"
+if [[ -n $ports ]]; then
+  printf "%s\n" "$ports"
+  # Check every socket owner; never infer ownership just from the charon name.
+  system_only=1
+  while IFS= read -r line; do
+    pids="$(grep -oE 'pid=[0-9]+' <<<"$line" | cut -d= -f2 || true)"
+    if [[ -z $pids ]]; then system_only=0; break; fi
+    for pid in $pids; do
+      if ! sudo grep -qE '/strongswan-starter\.service(/|$)' "/proc/$pid/cgroup"; then
+        system_only=0; break
+      fi
+    done
+  done <<<"$ports"
+  if ((system_only)) && systemctl is-active --quiet strongswan-starter.service; then
+    status="$(sudo env LC_ALL=C ipsec statusall 2>&1)" || die "Cannot verify existing IPsec sessions."
+    if grep -Eq "^Security Associations \(0 up, 0 connecting\):" <<<"$status" &&
+       awk '/^Connections:/{seen=1; next} /^Security Associations/{end=1; exit} seen && NF{bad=1} END{exit !(seen && end && !bad)}' <<<"$status"; then
+      if ((!ALLOW_DISABLE)) && [[ -t 0 ]]; then
+        read -r -p "Disable the empty system strongSwan service, including at boot? [y/N] " answer || answer=""
+        case "$answer" in y|Y|yes|YES|Yes) ALLOW_DISABLE=1 ;; esac
+      fi
+      if ((ALLOW_DISABLE)); then
+        # Recheck status immediately before stopping the service.
+        status="$(sudo env LC_ALL=C ipsec statusall 2>&1)" || die "Cannot recheck existing IPsec sessions."
+        if grep -Eq "^Security Associations \(0 up, 0 connecting\):" <<<"$status" &&
+           awk '/^Connections:/{seen=1; next} /^Security Associations/{end=1; exit} seen && NF{bad=1} END{exit !(seen && end && !bad)}' <<<"$status"; then
+          sudo systemctl disable --now strongswan-starter.service
+          echo "Restore with: sudo systemctl enable --now strongswan-starter.service"
+        else
+          echo "System VPN status changed; leaving it running."
+        fi
+      fi
+    else
+      echo "Existing configured or active system VPNs detected; leaving them running."
+    fi
+  fi
+fi
+ports="$(listeners)"
+if [[ -n $ports ]]; then
+  printf "Installed, but IPsec is blocked by these listeners:\n%s\n" "$ports" >&2
+  echo "Resolve the conflict with the service owner. No other daemon will be stopped." >&2
+  exit 2
+fi
+echo "[5/5] Installation complete"
+echo "Launch from the application menu or run: open40vpn"
+echo "Use a regular local desktop session. Do not run the GUI with sudo."
+echo "Existing user VPN profiles and credentials are not removed."
