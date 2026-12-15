@@ -1,6 +1,6 @@
 # Open40VPN
 
-**Current development version: 2.5.3.**
+**Current development version: 2.5.4.**
 
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
@@ -90,7 +90,7 @@ The flags authorize the experimental Ubuntu 26.04 target, installation of system
 Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
 
 To skip compilation with an existing trusted Ubuntu 24.04 package, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.3-1_amd64.deb`.
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.4-1_amd64.deb`.
 The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 ## Uninstall
@@ -189,8 +189,8 @@ The development extra includes full PySide6, including the optional embedded SAM
 For this development version:
 
 ```bash
-python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.5.3-1_amd64.deb
-bash scripts/inspect-deb.sh dist/open40vpn_2.5.3-1_amd64.deb
+python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.5.4-1_amd64.deb
+bash scripts/inspect-deb.sh dist/open40vpn_2.5.4-1_amd64.deb
 ```
 
 VPN DNS management requires a working `systemd-resolved` service. If it is not active, review the host's DNS setup before installing or activating it; doing so can change `/etc/resolv.conf`. The one-command installer provides DNS checks and a rollback attempt on failure. For a manual installation, ensure DNS is operational first.
@@ -198,7 +198,7 @@ VPN DNS management requires a working `systemd-resolved` service. If it is not a
 ```bash
 resolvectl status
 getent hosts github.com
-sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.5.3-1_amd64.deb
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.5.4-1_amd64.deb
 ```
 
 Use the actual generated filename if building another version. Never transfer the package to a different distribution.
