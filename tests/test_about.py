@@ -37,8 +37,8 @@ def test_about_page_metadata(qapp) -> None:
     assert page.version_text() == f"Application: {__version__}"
     assert page.project_url_text() == PROJECT_URL
     assert PROJECT_URL == "https://github.com/themehdi/Open40VPN"
-    assert AUTHOR == "Mehdi Tabesh"
-    assert page.author_text() == "Maintainer: Mehdi Tabesh"
+    assert AUTHOR == "Mehdi"
+    assert page.author_text() == "Maintainer: Mehdi"
     assert MAINTAINER_GITHUB_URL == "https://github.com/themehdi"
     assert LICENSE_SPDX == "GPL-3.0-or-later"
     assert "GPL-3.0-or-later" in page._license.text()

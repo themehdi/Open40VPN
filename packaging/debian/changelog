@@ -1,21 +1,28 @@
+open40vpn (2.5.3-1) noble; urgency=medium
+
+  * Display the project maintainer as Mehdi.
+  * Synchronize release metadata and regression tests.
+
+ -- Mehdi <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 18:15:00 -0500
+
 open40vpn (2.5.2-1) noble; urgency=medium
 
   * Bundle Qt WebEngine for experimental embedded IKEv2 SAML.
   * Check availability before enabling embedded sign-in.
   * Correct stale version tests.
 
- -- Mehdi Tabesh <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:55:00 -0500
+ -- Mehdi <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:55:00 -0500
 
 open40vpn (2.5.1-1) noble; urgency=medium
 
   * Detect the package-owned SSL VPN executable without a system PATH entry.
   * Correct formatting reported by CI and add regression coverage.
 
- -- Mehdi Tabesh <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:45:00 -0500
+ -- Mehdi <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:45:00 -0500
 
 open40vpn (2.5.0-1) noble; urgency=medium
 
   * Initial Open40VPN packaging and independent desktop branding.
   * Preserve GPL licensing and upstream author credits.
 
- -- Mehdi Tabesh <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:30:00 -0500
+ -- Mehdi <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:30:00 -0500
