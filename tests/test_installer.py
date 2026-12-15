@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Installer safety invariants; no privileged host changes."""
+
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_installer_shell_syntax() -> None:
+    subprocess.run(["bash", "-n", str(ROOT / "install.sh")], check=True)
+
+
+def test_installer_protects_existing_vpn_packages() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert "DPkg::Lock::Timeout=300" in script
+    assert script.index("charon-systemd is installed") < script.index("[1/5]")
+    assert "strongswan-charon strongswan strongswan-swanctl" in script
+    assert '"${apt[@]}" --no-remove install --reinstall' in script
+    assert "[[ -x /usr/lib/ipsec/charon ]]" in script
+
+
+def test_installer_checks_dns_before_build() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert "timeout 8 resolvectl status" in script
+    assert "getent ahosts pypi.org" in script
+    assert script.index("wait_dns || die") < script.index("bash scripts/build-deb.sh")
+    assert "cp -a --remove-destination" in script
+    assert "nmcli general reload dns-full" in script
+
+
+def test_debian_does_not_require_experimental_opt_in() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    debian = script.split("  debian-13)", 1)[1].split(";;", 1)[0]
+    ubuntu = script.split("  ubuntu-26.04)", 1)[1].split(";;", 1)[0]
+    assert "EXPERIMENTAL" not in debian
+    assert "((EXPERIMENTAL))" in ubuntu

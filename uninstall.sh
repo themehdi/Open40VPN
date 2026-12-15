@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Remove the packaged application only. Never stop or modify system VPNs.
+set -euo pipefail
+export LC_ALL=C
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+usage() {
+  cat <<'EOF'
+Usage: bash open40vpn-uninstall.sh [--help]
+
+Uninstall the Open40VPN Debian package on Ubuntu or Debian.
+Run as your ordinary desktop user with sudo access.
+Disconnect all Open40VPN tunnels and fully quit the GUI first.
+Preserves user profiles, settings, credentials and exported backups.
+Removes this user's Open40VPN desktop autostart entry.
+Does not remove shared dependencies, alter DNS, or enable/disable VPN services.
+Development checkouts and manually installed helpers are not removed.
+EOF
+}
+case $# in
+  0) ;;
+  1) case "$1" in -h|--help) usage; exit 0;; *) usage >&2; exit 2;; esac ;;
+  *) usage >&2; exit 2 ;;
+esac
+[[ $EUID -ne 0 ]] || die "Run as your ordinary desktop user, not root."
+command -v dpkg >/dev/null || die "dpkg is required."
+command -v sudo >/dev/null || die "sudo is required."
+command -v pgrep >/dev/null || die "pgrep is required."
+sudo -v
+# Match executable/module tokens, never a filename prefix such as
+# open40vpn-uninstall.sh. Ignore pgrep's ancestors (including sudo
+# and this shell), and report only PIDs, not potentially sensitive argv.
+pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
+if pids=$(sudo pgrep -A -f "$pattern"); then
+  die "Open40VPN is running (PID(s): $(tr '\n' ' ' <<<"$pids")). Disconnect and quit it on every desktop before uninstalling."
+else
+  rc=$?
+  ((rc == 1)) || die "Could not check running processes."
+fi
+# Even when the GUI has crashed, a private daemon or DNS/route journal may
+# remain. Recovery must happen while the privileged helper is installed.
+for path in /run/charon.fvl.conf /run/charon.fvl.pid \
+    /run/charon.fvl.vici /run/charon.fvl.dns /run/charon.fvl.gwroute \
+    /run/charon.fvl.license-info /run/openfortivpn.fvl.dns \
+    /run/openfortivpn.fvl.lan-dns /etc/swanctl/open40vpn; do
+  if sudo test -e "$path" || sudo test -L "$path"; then
+    die "Private VPN runtime state remains at $path. Use the application's diagnostics/recovery and disconnect before retrying."
+  fi
+done
+if sudo test -d /usr/lib/open40vpn/dev-src ||
+   sudo test -e /usr/libexec/open40vpn/vpn-helper.released; then
+  die "Development helper artifacts detected. Review the development helper restoration procedure before removing the package."
+fi
+status="$(dpkg-query -W -f='${db:Status-Status}' open40vpn 2>/dev/null || true)"
+case "$status" in
+  ""|not-installed)
+    if sudo test -e /usr/libexec/open40vpn/vpn-helper; then
+      die "A non-package helper remains; manual development cleanup is required."
+    fi
+    echo "Open40VPN package is not installed."
+    ;;
+  *)
+    # dpkg purges only the named package and refuses dependency violations.
+    # Do not use autoremove or force options.
+    sudo dpkg --purge open40vpn
+    ;;
+esac
+# Remove only the current user's app-specific autostart file without sudo.
+# XDG_CONFIG_HOME must be absolute; reject an invalid path.
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+[[ "$config_home" == /* && "$config_home" != / ]] || die "Invalid XDG config directory; autostart was not changed."
+autostart="$config_home/autostart/open40vpn.desktop"
+if [[ -f "$autostart" || -L "$autostart" ]]; then
+  rm -f -- "$autostart"
+fi
+echo "Open40VPN package removed. Profiles, settings, and credentials preserved."
+echo "Shared dependencies, system VPN services and resolver configuration were not changed."
+echo "If you previously disabled strongswan-starter for Open40VPN, restore it manually only if needed."

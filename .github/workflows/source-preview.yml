@@ -1,0 +1,38 @@
+name: Source preview release
+
+on:
+  push:
+    branches:
+      - 'preview/v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate source version
+        id: version
+        run: |
+          python3 scripts/check-version-consistency.py
+          version="$(python3 scripts/check-version-consistency.py | awk '$1=="application"{print $2}')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish source-only preview
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}-preview
+          target_commitish: ${{ github.sha }}
+          name: Open40VPN v${{ steps.version.outputs.version }} source preview
+          prerelease: true
+          make_latest: false
+          body: |
+            Development source preview. No verified binary packages are attached.
+            Ubuntu 24.04 and Debian 13 have previous live VPN tests; the new
+            update mechanism needs live validation. Ubuntu 26.04 is experimental.
+            Use the repository README for source installation.

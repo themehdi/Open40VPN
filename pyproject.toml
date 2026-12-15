@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open40vpn"
+version = "2.5.0"
+description = "Native Linux desktop GUI client for FortiGate SSL VPN and IPsec"
+readme = "README.md"
+license = { text = "GPL-3.0-or-later" }
+authors = [
+    { name = "TimeWizard007" },
+]
+maintainers = [
+    { name = "Open40VPN maintainers" },
+]
+keywords = [
+    "fortigate",
+    "linux",
+    "openfortivpn",
+    "pyside6",
+    "ssl-vpn",
+    "vpn",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Networking",
+]
+requires-python = ">=3.10"
+dependencies = [
+    "PySide6-Essentials>=6.6",
+    "keyring>=25",
+    "cryptography>=43",
+]
+
+[project.optional-dependencies]
+embedded = ["PySide6>=6.6"]
+dev = [
+    "PySide6>=6.6",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/themehdi/Open40VPN"
+Repository = "https://github.com/themehdi/Open40VPN"
+Issues = "https://github.com/themehdi/Open40VPN/issues"
+Changelog = "https://github.com/themehdi/Open40VPN/blob/main/CHANGELOG.md"
+
+[project.scripts]
+open40vpn = "open40vpn.app:main"
+open40vpn-gui = "open40vpn.app:main"
+open40vpn-helper = "open40vpn.helper.main:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+open40vpn = ["py.typed", "resources/icons/*.svg"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-q"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "B",
+    "E",
+    "F",
+    "I",
+    "UP",
+]
+
+[tool.ruff.format]
+quote-style = "double"

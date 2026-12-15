@@ -1,0 +1,6 @@
+open40vpn (2.5.0-1) noble; urgency=medium
+
+  * Initial Open40VPN packaging and independent desktop branding.
+  * Preserve GPL licensing and upstream author credits.
+
+ -- Mehdi Tabesh <themehdi@users.noreply.github.com>  Tue, 15 Dec 2026 17:30:00 -0500
