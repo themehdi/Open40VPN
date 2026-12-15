@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.1] - 2026-12-15
+
+- Detect the bundled SSL VPN engine on clean installations without a system PATH entry.
+- Fix CI formatting and add a regression test for bundled engine discovery.
+
 ## [2.5.0] - 2026-12-15
 
 - Initial Open40VPN source release with independent project branding.

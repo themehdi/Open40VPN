@@ -399,9 +399,18 @@ class AboutPage(QWidget):
         try:
             subprocess.Popen(  # noqa: S603
                 [
-                    terminal, "-e", "/usr/bin/python3", runner,
-                    "--channel", result.channel, "--version", result.latest,
-                    "--revision", result.revision or "", "--wait-pid", str(os.getpid()),
+                    terminal,
+                    "-e",
+                    "/usr/bin/python3",
+                    runner,
+                    "--channel",
+                    result.channel,
+                    "--version",
+                    result.latest,
+                    "--revision",
+                    result.revision or "",
+                    "--wait-pid",
+                    str(os.getpid()),
                 ],
                 start_new_session=True,
             )

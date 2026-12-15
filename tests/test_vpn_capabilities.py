@@ -102,9 +102,7 @@ def test_selects_package_owned_binary_before_usr_local() -> None:
             "/usr/bin/openfortivpn": _HELP_OLD,
         },
     )
-    package = probe_openfortivpn(
-        "/usr/libexec/open40vpn/openfortivpn", "package", runner=runner
-    )
+    package = probe_openfortivpn("/usr/libexec/open40vpn/openfortivpn", "package", runner=runner)
     local = probe_openfortivpn("/usr/local/bin/openfortivpn", "usr_local", runner=runner)
     distro = probe_openfortivpn("/usr/bin/openfortivpn", "usr_bin", runner=runner)
     selected = select_openfortivpn((package, local, distro), require_saml=True)

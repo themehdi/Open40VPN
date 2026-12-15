@@ -2,7 +2,7 @@
 """Locate openfortivpn and parse version/help output.
 
 Version and help probing are for Diagnostics and SSO connect. Application
-startup uses ``locate_openfortivpn`` (PATH lookup) and does not execute the
+startup uses ``locate_openfortivpn`` (package and PATH lookup) and does not execute the
 binary.
 """
 

@@ -181,9 +181,7 @@ class MainWindow(QMainWindow):
         self._nav.setCurrentRow(0)
         self._nav.currentRowChanged.connect(self._on_nav_changed)
 
-        header = QLabel(
-            f'Open40<span style="color:#2583DB;">VPN</span>  ·  v{__version__}'
-        )
+        header = QLabel(f'Open40<span style="color:#2583DB;">VPN</span>  ·  v{__version__}')
         header.setTextFormat(Qt.TextFormat.RichText)
         header.setObjectName("appHeader")
         header.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)

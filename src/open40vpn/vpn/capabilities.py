@@ -216,8 +216,16 @@ def select_openfortivpn(
     return candidates[0]
 
 
-def locate_openfortivpn(which: Which = shutil.which) -> str | None:
-    """Return the PATH openfortivpn if present. Does not execute it."""
+def locate_openfortivpn(
+    which: Which = shutil.which,
+    *,
+    is_executable: PathExists = default_is_executable,
+    extra_paths: Sequence[str] = WELL_KNOWN_OPENFORTIVPN_PATHS,
+) -> str | None:
+    """Locate the bundled engine or a system executable without running it."""
+    for path in extra_paths:
+        if path in APPROVED_OPENFORTIVPN_PATHS and is_executable(path):
+            return path
     path = which(OPENFORTIVPN_NAME)
     if path and is_openfortivpn_executable(path):
         return path
@@ -263,7 +271,7 @@ def detect_openfortivpn(
             candidates=candidates,
         )
 
-    path = locate_openfortivpn(which)
+    path = locate_openfortivpn(which, is_executable=is_executable, extra_paths=extra_paths)
     if path is None:
         return OpenfortivpnDetection(available=False, path=None, version=None)
     version = query_openfortivpn_version(path, runner=runner) if include_version else None
