@@ -102,7 +102,10 @@ echo "[2/5] Preparing Debian package"
 if [[ -z $DEB ]]; then
   "${apt[@]}" --no-remove install -y build-essential binutils dpkg-dev pkg-config autoconf automake \
     libssl-dev "$PYTHON_PACKAGE" "$PYTHON_PACKAGE-venv" gzip xz-utils \
-    strongswan-charon strongswan strongswan-swanctl libcharon-extra-plugins libcharon-extauth-plugins
+    strongswan-charon strongswan strongswan-swanctl libcharon-extra-plugins libcharon-extauth-plugins \
+    libasound2t64 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 libdrm2 libgbm1 \
+    libnspr4 libnss3 libpango-1.0-0 libpulse0 libx11-xcb1 libxcomposite1 libxdamage1 \
+    libxfixes3 libxkbfile1 libxrandr2 libxshmfence1 libxss1 libxtst6
   dns_ready() {
     timeout 8 resolvectl status >/dev/null 2>&1 &&
       timeout 12 getent ahosts pypi.org >/dev/null &&

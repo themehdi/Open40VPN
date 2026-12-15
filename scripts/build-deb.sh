@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_NAME="open40vpn"
-VERSION="2.5.1"
+VERSION="2.5.2"
 REVISION="1"
 ARCH="amd64"
 DEB_VERSION="${VERSION}-${REVISION}"
@@ -147,6 +147,15 @@ VENV_PY="${STAGING}${VENV_DIR}/bin/python"
 "${VENV_PY}" -m pip check
 "${VENV_PY}" -c "import keyring; import keyring.backends.SecretService; from PySide6 import QtWidgets" \
   || die "packaged venv is missing keyring Secret Service"
+"${VENV_PY}" -c "from PySide6 import QtWebEngineCore, QtWebEngineWidgets" \
+  || die "packaged venv is missing usable Qt WebEngine libraries"
+WEBENGINE_PROCESS="${STAGING}${VENV_DIR}/lib/python${PYTHON_MINOR}/site-packages/PySide6/Qt/libexec/QtWebEngineProcess"
+[[ -x "$WEBENGINE_PROCESS" ]] || die "Qt WebEngine subprocess missing"
+webengine_links="$(ldd "$WEBENGINE_PROCESS")" || die "cannot inspect Qt WebEngine subprocess"
+if grep -q 'not found' <<<"$webengine_links"; then
+  printf '%s\n' "$webengine_links" >&2
+  die "Qt WebEngine subprocess has missing shared libraries"
+fi
 
 rm -f \
   "${STAGING}${VENV_DIR}/bin/pip" \

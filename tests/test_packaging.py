@@ -25,8 +25,8 @@ from open40vpn.metadata import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_application_version_is_2_5_1() -> None:
-    assert __version__ == "2.5.1"
+def test_application_version_is_2_5_2() -> None:
+    assert __version__ == "2.5.2"
 
 
 def test_helper_protocol_is_0_9_1() -> None:
@@ -115,7 +115,7 @@ def test_launcher_script_has_no_shell_injection() -> None:
 def test_debian_control_metadata() -> None:
     control = (ROOT / "packaging" / "debian" / "control").read_text(encoding="utf-8")
     assert "Package: open40vpn" in control
-    assert "Version: 2.5.1-1" in control
+    assert "Version: 2.5.2-1" in control
     assert "1.5.0-1" not in control.split("Depends:", 1)[0]
     assert "1.4.0-1" not in control.split("Depends:", 1)[0]
     assert "1.3.0-1" not in control.split("Depends:", 1)[0]
@@ -136,6 +136,7 @@ def test_debian_control_metadata() -> None:
     assert "Recommends:" not in control
     bundle = (ROOT / "packaging" / "requirements-bundle.txt").read_text(encoding="utf-8")
     assert "PySide6_Essentials==6.11.2" in bundle
+    assert "PySide6_Addons==6.11.2" in bundle
     assert "keyring==25.7.0" in bundle
     assert "SecretStorage==3.5.0" in bundle
     assert "jeepney==0.9.0" in bundle
@@ -145,11 +146,13 @@ def test_debian_control_metadata() -> None:
     assert "keyring" in pyproject
     assert "cryptography" in pyproject
     changelog = (ROOT / "packaging" / "debian" / "changelog").read_text(encoding="utf-8")
-    assert changelog.startswith("open40vpn (2.5.1-1)")
+    assert changelog.startswith("open40vpn (2.5.2-1)")
     script = (ROOT / "scripts" / "build-deb.sh").read_text(encoding="utf-8")
-    assert 'VERSION="2.5.1"' in script
+    assert 'VERSION="2.5.2"' in script
     assert 'REVISION="1"' in script
     assert "import keyring" in script
+    assert "QtWebEngineCore, QtWebEngineWidgets" in script
+    assert "QtWebEngineProcess" in script
     assert 'OPENFORTIVPN_VERSION="1.24.1"' in script
     assert "apparmor/usr.sbin.swanctl.local" in script
     assert 'SYSTEM_PYTHON="/usr/bin/python3.12"' in script

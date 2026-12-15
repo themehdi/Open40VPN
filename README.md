@@ -1,6 +1,6 @@
 # Open40VPN
 
-**Current development version: 2.5.1.**
+**Current development version: 2.5.2.**
 
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
@@ -90,8 +90,8 @@ The flags authorize the experimental Ubuntu 26.04 target, installation of system
 Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
 
 To skip compilation with an existing trusted Ubuntu 24.04 package, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.1-1_amd64.deb`.
-The packaged build uses the system browser. For optional embedded SAML in a development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.2-1_amd64.deb`.
+The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 ## Uninstall
 
@@ -182,15 +182,15 @@ deactivate
 ./scripts/build-deb.sh
 ```
 
-The development extra includes full PySide6, including the optional embedded SAML browser. The packaged application uses PySide6 Essentials and the system browser. The build script selects the native distribution interpreter automatically. Compiler, dependency or test failures should be investigated before deploying the resulting package.
+The development extra includes full PySide6, including the optional embedded SAML browser. The packaged application includes matching PySide6 Essentials and Addons wheels, including Qt WebEngine. The build script selects the native distribution interpreter automatically. Compiler, dependency or test failures should be investigated before deploying the resulting package.
 
 #### 4. Inspect and install the locally built package
 
 For this development version:
 
 ```bash
-python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.5.1-1_amd64.deb
-bash scripts/inspect-deb.sh dist/open40vpn_2.5.1-1_amd64.deb
+python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.5.2-1_amd64.deb
+bash scripts/inspect-deb.sh dist/open40vpn_2.5.2-1_amd64.deb
 ```
 
 VPN DNS management requires a working `systemd-resolved` service. If it is not active, review the host's DNS setup before installing or activating it; doing so can change `/etc/resolv.conf`. The one-command installer provides DNS checks and a rollback attempt on failure. For a manual installation, ensure DNS is operational first.
@@ -198,7 +198,7 @@ VPN DNS management requires a working `systemd-resolved` service. If it is not a
 ```bash
 resolvectl status
 getent hosts github.com
-sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.5.1-1_amd64.deb
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.5.2-1_amd64.deb
 ```
 
 Use the actual generated filename if building another version. Never transfer the package to a different distribution.
@@ -273,8 +273,8 @@ For an IKEv2 SAML profile, open **Connection automation** and enable **Use embed
 SAML browser**. The default remains the system browser. This is the existing
 external-browser bootstrap flow hosted in a private Qt WebEngine window, not
 Fortinet's native embedded-auth protocol. It requires Qt WebEngine in the Python
-environment; the current Essentials-only Debian bundle does not include it.
-Install the optional embedded extra (or dev extra) for full PySide6 support. TLS errors are
+environment; the Debian bundle includes it starting with 2.5.2.
+For development environments, install the optional embedded or dev extra. TLS errors are
 rejected; downloads, file selection and new windows are disabled. Only the
 registered loopback callback may use plain HTTP. Closing the window cancels
 the current sign-in. If your provider requires a system browser, disable the
