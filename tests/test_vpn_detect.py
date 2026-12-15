@@ -14,17 +14,19 @@ from open40vpn.vpn.detect import (
 
 
 def test_openfortivpn_detected() -> None:
-    detection = detect_openfortivpn(which=lambda name: "/usr/sbin/openfortivpn")
+    detection = detect_openfortivpn(
+        which=lambda name: "/usr/sbin/openfortivpn", is_executable=lambda path: False
+    )
     assert detection.available is True
     assert detection.path == "/usr/sbin/openfortivpn"
     assert detection.version is None
 
 
 def test_openfortivpn_missing() -> None:
-    detection = detect_openfortivpn(which=lambda name: None)
+    detection = detect_openfortivpn(which=lambda name: None, is_executable=lambda path: False)
     assert detection.available is False
     assert detection.path is None
-    assert locate_openfortivpn(which=lambda name: None) is None
+    assert locate_openfortivpn(which=lambda name: None, is_executable=lambda path: False) is None
 
 
 def test_version_parsing() -> None:
@@ -44,3 +46,17 @@ def test_version_query_uses_list_argv_not_shell() -> None:
     assert version == "1.21.0"
     assert seen["argv"] == ["/usr/bin/openfortivpn", "--version"]
     assert seen["shell"] is False
+
+
+def test_bundled_engine_detected_without_path() -> None:
+    bundled = "/usr/libexec/open40vpn/openfortivpn"
+    detection = detect_openfortivpn(
+        which=lambda name: None, is_executable=lambda path: path == bundled
+    )
+    assert detection.available is True
+    assert detection.path == bundled
+    assert detection.version is None
+    located = locate_openfortivpn(
+        which=lambda name: None, is_executable=lambda path: path == bundled
+    )
+    assert located == bundled

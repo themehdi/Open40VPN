@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from open40vpn.vpn.capabilities import locate_openfortivpn
+
 _OS_RELEASE_PATH = Path("/etc/os-release")
 
 # Debian/Ubuntu package tokens only. Never interpolate untrusted strings.
@@ -276,11 +278,18 @@ def executable_on_path(name: str, *, which: Callable[[str], str | None] = shutil
     return which(name) is not None
 
 
+def runtime_executable_exists(name: str) -> bool:
+    """Check the bundled SSL engine as well as ordinary PATH dependencies."""
+    if name == "openfortivpn":
+        return locate_openfortivpn() is not None
+    return executable_on_path(name)
+
+
 def default_probes() -> HostProbes:
     """Probes that inspect this process's real runtime, never the package manager."""
     return HostProbes(
         library_exists=loadable_shared_library,
-        executable_exists=executable_on_path,
+        executable_exists=runtime_executable_exists,
         read_os_release=read_os_release_text,
     )
 

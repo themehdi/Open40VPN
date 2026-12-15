@@ -206,14 +206,10 @@ def test_system_pid_and_vici_are_never_unlinked(tmp_path: Path, monkeypatch) -> 
 
 def test_system_charon_pid_is_not_proof_of_app_ownership(monkeypatch, tmp_path: Path) -> None:
     missing = tmp_path / "missing"
-    monkeypatch.setattr(
-        "open40vpn.helper.ipsec_runtime.LIVE_STRONGSWAN_CONF", missing / "conf"
-    )
+    monkeypatch.setattr("open40vpn.helper.ipsec_runtime.LIVE_STRONGSWAN_CONF", missing / "conf")
     monkeypatch.setattr("open40vpn.helper.ipsec_runtime.LIVE_DNS_STATE_PATH", missing / "dns")
     monkeypatch.setattr("open40vpn.helper.ipsec_runtime.LIVE_SWANCTL_DIR", missing / "swan")
-    monkeypatch.setattr(
-        "open40vpn.helper.ipsec_runtime.LIVE_LICENSE_INFO", missing / "license"
-    )
+    monkeypatch.setattr("open40vpn.helper.ipsec_runtime.LIVE_LICENSE_INFO", missing / "license")
     monkeypatch.setattr("open40vpn.helper.ipsec_runtime.owned_charon_pids", lambda: ())
     monkeypatch.setattr("open40vpn.helper.ipsec_runtime._charon_pids", lambda: (3615,))
     leftover = inspect_owned_ipsec_state()
