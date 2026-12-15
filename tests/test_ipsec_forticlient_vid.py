@@ -925,7 +925,7 @@ def test_live_ikev2_sso_fails_closed_without_plugin(tmp_path: Path, monkeypatch)
 
 
 def test_helper_protocol_is_unchanged() -> None:
-    assert HELPER_VERSION == "0.9.0"
+    assert HELPER_VERSION == "0.9.1"
     assert PROTOCOL_VERSION == 1
 
 
@@ -1001,7 +1001,7 @@ def test_packaging_installs_plugin_without_system_conf() -> None:
     assert "build_package_forticlient_vid" in deb
     assert "/etc/strongswan.d/charon/fvl-forticlient-vid.conf" in deb
     assert "refusing to ship a system charon plugin conf" in deb
-    assert HELPER_VERSION == "0.9.0"
+    assert HELPER_VERSION == "0.9.1"
 
 
 @pytest.mark.skipif(not Path("/usr/lib/ipsec/charon").is_file(), reason="charon is not installed")

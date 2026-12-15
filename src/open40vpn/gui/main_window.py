@@ -35,7 +35,11 @@ from open40vpn.desktop.settings import (
 from open40vpn.gui.about_page import AboutPage
 from open40vpn.gui.connection_page import ConnectionPage
 from open40vpn.gui.diagnostics_page import DiagnosticsPage
-from open40vpn.gui.embedded_saml import EmbeddedSamlController, EmbeddedSamlLauncher
+from open40vpn.gui.embedded_saml import (
+    EmbeddedSamlController,
+    EmbeddedSamlLauncher,
+    embedded_browser_available,
+)
 from open40vpn.gui.event_pump import BackendEventPump
 from open40vpn.gui.icons import application_icon
 from open40vpn.gui.logs_page import LogsPage
@@ -255,8 +259,10 @@ class MainWindow(QMainWindow):
     def _load_profile_reconnect_modes(self) -> None:
         embedded = set()
         for profile in self._profile_manager.list_profiles():
-            if profile.is_ipsec_saml_preauth() and self._settings.value(
-                f"vpn/embedded_saml/{profile.id}", False, type=bool
+            if (
+                profile.is_ipsec_saml_preauth()
+                and self._settings.value(f"vpn/embedded_saml/{profile.id}", False, type=bool)
+                and embedded_browser_available()
             ):
                 embedded.add(profile.id)
             mode = self._settings.value(f"vpn/profile_policy/{profile.id}", "inherit")
@@ -297,16 +303,19 @@ class MainWindow(QMainWindow):
         login_note.setWordWrap(True)
         form.addRow(login_note)
         embedded = QCheckBox("Use embedded SAML browser (experimental)")
-        embedded.setEnabled(profile.is_ipsec_saml_preauth())
+        available = embedded_browser_available() if profile.is_ipsec_saml_preauth() else False
+        embedded.setEnabled(available)
         embedded.setChecked(
-            profile.is_ipsec_saml_preauth()
-            and self._settings.value(f"vpn/embedded_saml/{profile.id}", False, type=bool)
+            available and self._settings.value(f"vpn/embedded_saml/{profile.id}", False, type=bool)
         )
         form.addRow(embedded)
-        browser_note = QLabel(
-            "IKEv2 SAML only. Requires Qt WebEngine. Use the system browser if "
-            "your identity provider blocks embedded sign-in."
-        )
+        if profile.is_ipsec_saml_preauth() and not available:
+            browser_note = QLabel("Qt WebEngine is unavailable. The system browser will be used.")
+        else:
+            browser_note = QLabel(
+                "IKEv2 SAML only. Use the system browser if your identity provider "
+                "blocks embedded sign-in."
+            )
         browser_note.setWordWrap(True)
         form.addRow(browser_note)
         note = QLabel(

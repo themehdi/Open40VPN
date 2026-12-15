@@ -1,6 +1,8 @@
 # Runtime wheels bundled into the Ubuntu 24.04 package-owned venv.
 # Ubuntu noble does not ship python3-pyside6. Essentials covers QtWidgets/QtGui/QtCore.
 PySide6_Essentials==6.11.2
+# Match the Essentials ABI; Addons includes Qt WebEngine and its subprocess/resources.
+PySide6_Addons==6.11.2
 # Secret Service stack. scripts/build-deb.sh installs this project with --no-deps,
 # so pyproject.toml's keyring>=25 would otherwise be omitted from a clean .deb.
 # Pins match the live-tested Ubuntu 24.04 python-keyring SecretService backend.

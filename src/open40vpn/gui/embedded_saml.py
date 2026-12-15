@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib
 import queue
 import threading
 from collections.abc import Callable
@@ -15,6 +16,16 @@ from open40vpn.vpn.embedded_policy import allowed_url, valid_callback
 from open40vpn.vpn.models import ConnectionState, VpnSnapshot
 
 _AUTH_STATES = {ConnectionState.STARTING, ConnectionState.WAITING_FOR_AUTH}
+
+
+def embedded_browser_available() -> bool:
+    """Check optional WebEngine imports without creating a browser or network request."""
+    try:
+        importlib.import_module("PySide6.QtWebEngineCore")
+        importlib.import_module("PySide6.QtWebEngineWidgets")
+    except (ImportError, OSError, RuntimeError):
+        return False
+    return True
 
 
 class EmbeddedSamlLauncher:

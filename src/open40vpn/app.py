@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 
+from PySide6.QtCore import QCoreApplication, Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from open40vpn import APP_NAME, __version__
@@ -140,6 +141,7 @@ def _ensure_application(
     existing = QApplication.instance()
     if isinstance(existing, QApplication):
         return existing
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     create = factory or QApplication
     return create(args)
 

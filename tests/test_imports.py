@@ -7,14 +7,14 @@ from __future__ import annotations
 def test_package_imports() -> None:
     import open40vpn
 
-    assert open40vpn.__version__ == "1.6.2"
+    assert open40vpn.__version__ == "2.5.2"
     assert open40vpn.APP_NAME == "Open40VPN"
 
 
 def test_helper_protocol_version_unchanged() -> None:
     from open40vpn.helper.protocol import HELPER_VERSION
 
-    assert HELPER_VERSION == "0.9.0"
+    assert HELPER_VERSION == "0.9.1"
 
 
 def test_placeholder_packages_import() -> None:

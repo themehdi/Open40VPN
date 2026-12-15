@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.2] - 2026-12-15
+
+- Bundle matching Qt WebEngine libraries for optional embedded IKEv2 SAML authentication.
+- Disable embedded sign-in when WebEngine cannot load; retain the system browser as default.
+- Verify WebEngine imports and subprocess dependencies during package builds.
+- Correct stale version assertions in the test suite.
+
 ## [2.5.1] - 2026-12-15
 
 - Detect the bundled SSL VPN engine on clean installations without a system PATH entry.
