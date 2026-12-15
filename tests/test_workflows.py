@@ -41,15 +41,20 @@ def test_ci_stays_on_python_3_10_and_3_12() -> None:
     assert "contents: read" in text
 
 
-def test_release_workflow_is_tag_only() -> None:
+def test_release_workflow_is_tag_or_manual_backfill_only() -> None:
     text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     assert "pull_request" not in text
     assert "tags:" in text
     assert "v*.*.*" in text
-    assert "./scripts/build-deb.sh" in text
+    assert "bash scripts/build-deb.sh" in text
+    assert "workflow_dispatch:" in text
+    assert "docker run --rm --platform linux/amd64" in text
+    for target in ("ubuntu-24.04", "debian-13", "ubuntu-26.04"):
+        assert f"target: {target}" in text
+    assert "ref: ${{ needs.prepare.outputs.sha }}" in text
     assert "scripts/check-version-consistency.py" in text
     assert "scripts/inspect-deb.sh" in text
-    assert "build-fvl-forticlient-vid.sh" in text
+    assert "scripts/check-fvl-forticlient-vid-symbols.sh" in text
     assert "ldd -r" in text
     assert "APT_SIGNING_KEY" not in text
     assert "APT_SIGNING_PASSPHRASE" not in text
