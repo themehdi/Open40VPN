@@ -224,6 +224,9 @@ See [development instructions](docs/en/development.md) and [packaging instructio
 
 ## Software updates
 
+Stable release assets use `open40vpn_<version>-1_<distribution>_amd64.deb`, where the distribution is `ubuntu-24.04`, `debian-13`, or `ubuntu-26.04`. Each package is built against the corresponding distro's Python and strongSwan ABI. The unsuffixed legacy package, where available, is Ubuntu 24.04 only. Ubuntu 26.04 remains experimental pending live VPN validation.
+
+
 In About, select **Stable releases** or **Development (main)**, click **Check for updates**, then **Download & Install Update** when available. The packaged desktop app closes after confirmation and launches a separate terminal for administrator authorization and progress. It refuses active VPN state and upgrades in place without deleting profiles. Development builds compile the exact detected Git commit; stable updates require a matching distribution package and GitHub SHA-256 digest. No binary is installed from a different distribution. Source checkout and APT-managed installations continue to use their own update procedures.
 
 This new GUI workflow requires live validation. Automatic checking only notifies; it never installs without confirmation. Source previews are not stable binary releases.
