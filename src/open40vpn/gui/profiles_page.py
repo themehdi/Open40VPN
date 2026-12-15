@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -36,20 +38,21 @@ from open40vpn.gui.ipsec_connect import collect_ipsec_connect_credentials
 from open40vpn.gui.page_container import create_page_scroll_area
 from open40vpn.gui.profile_editor_dialog import ProfileEditorDialog
 from open40vpn.gui.windowing import dialog_parent_for
-from open40vpn.profiles.forticlient_xml import load_forticlient_xml
+from open40vpn.profiles.forticlient_xml import load_xml_import
 from open40vpn.profiles.manager import ProfileManager
 from open40vpn.profiles.model import ConnectionProfile, ProfileNotFoundError
 from open40vpn.profiles.transfer import (
     ProfileTransferError,
     write_exported_profile,
 )
+from open40vpn.profiles.xml_psk import XmlPskError, decrypt_psk, requires_password
 from open40vpn.vpn.backend import VpnBackend
 from open40vpn.vpn.models import CONNECTABLE_STATES, ConnectionState, VpnSnapshot
 
 SelectProfile = Callable[[str], None]
 OnConnect = Callable[[], None]
 BACKUP_FILE_FILTER = "FortiGate VPN encrypted backup (*.fvbackup)"
-IMPORT_TOOLTIP = "Import JSON profiles or FortiClient IKEv2 SAML XML without credentials."
+IMPORT_TOOLTIP = "Import JSON profiles or IKEv2 SAML XML with optional encrypted PSKs."
 EXPORT_TOOLTIP = "Export profiles without saved credentials."
 BACKUP_TOOLTIP = (
     "Create an encrypted backup of all profiles, including saved IPsec PSKs and XAuth passwords."
@@ -87,7 +90,7 @@ class ProfilesPage(QWidget):
             "XAuth passwords are stored securely in the system credential "
             "store. SSL passwords, SAML tokens, cookies, and session secrets "
             "are never stored.\n\n"
-            "Import and Export transfer profiles without saved credentials. "
+            "Import supports Open40VPN encrypted XML PSKs. Export excludes credentials. "
             "Backup creates an encrypted copy of all profiles, including "
             "saved IPsec PSKs and XAuth passwords. Restore recovers them "
             "from an encrypted backup."
@@ -236,8 +239,10 @@ class ProfilesPage(QWidget):
     def _on_restore_clicked(self) -> None:
         self.restore_profiles()
 
-    def import_profile(self, *, source: Path | None = None) -> ConnectionProfile | None:
-        """Import a secret-free profile export. *source* is for tests."""
+    def import_profile(
+        self, *, source: Path | None = None, import_password: str | None = None
+    ) -> ConnectionProfile | None:
+        """Import JSON or XML profiles. *source* is for tests."""
         path = source
         if path is None:
             chosen, _filter = QFileDialog.getOpenFileName(
@@ -251,7 +256,9 @@ class ProfilesPage(QWidget):
                 return None
             path = Path(chosen)
         if path.suffix.lower() == ".xml":
-            return self._import_forticlient_xml(path, interactive=source is None)
+            return self._import_forticlient_xml(
+                path, interactive=source is None, import_password=import_password
+            )
         try:
             payload = json.loads(path.read_text(encoding="utf-8"))
             profile = self._manager.import_profile(payload)
@@ -276,11 +283,14 @@ class ProfilesPage(QWidget):
         return profile
 
     def _import_forticlient_xml(
-        self, path: Path, *, interactive: bool = True
+        self, path: Path, *, interactive: bool = True, import_password: str | None = None
     ) -> ConnectionProfile | None:
-        """Preview and import supported profiles without credentials."""
+        """Preview and import profiles; encrypted PSKs go directly to the keyring."""
         try:
-            payloads = load_forticlient_xml(path)
+            payloads, encrypted = load_xml_import(path)
+            modes = [requires_password(value) for value in encrypted if value]
+            password_required = any(modes)
+            count = sum(value is not None for value in encrypted)
             if interactive:
                 dialog = QMessageBox(dialog_parent_for(self))
                 dialog.setWindowTitle("Import FortiClient XML")
@@ -288,7 +298,9 @@ class ProfilesPage(QWidget):
                 dialog.setText(
                     f"Import {len(payloads)} IKEv2 SAML profiles?\n"
                     "Existing names will be renamed rather than overwritten.\n"
-                    "PSKs, embedded browser settings, session resumption, scripts, "
+                    "Only Open40VPN encrypted PSKs are imported; Fortinet PSKs are ignored.\n"
+                    f"{count} profiles contain encrypted PSKs.\n"
+                    "Embedded browser settings, session resumption, scripts, "
                     "client-side routes and DNS, and other EMS settings are not imported. "
                     "Review each profile before connecting."
                 )
@@ -304,13 +316,29 @@ class ProfilesPage(QWidget):
                 dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
                 if dialog.exec() != QMessageBox.StandardButton.Ok:
                     return None
-            profiles = self._manager.import_profiles(payloads)
-        except (ProfileTransferError, OSError) as exc:
+            if password_required and interactive:
+                import_password, accepted = QInputDialog.getText(
+                    dialog_parent_for(self),
+                    "XML import password",
+                    "Enter the password used to encrypt the PSKs:",
+                    QLineEdit.EchoMode.Password,
+                )
+                if not accepted:
+                    return None
+            psks = [
+                decrypt_psk(value, import_password) if value is not None else None
+                for value in encrypted
+            ]
+            try:
+                profiles = self._manager.import_profiles(payloads, psks=psks)
+            finally:
+                psks.clear()
+        except (ProfileTransferError, OSError, XmlPskError) as exc:
             QMessageBox.warning(dialog_parent_for(self), "Import failed", str(exc))
             return None
         self._feedback.setText(
-            f"Imported {len(profiles)} VPN profiles. Enter required PSKs "
-            "and review settings before connecting."
+            f"Imported {len(profiles)} VPN profiles; saved {count} encrypted PSKs securely. "
+            "Enter any missing PSKs and review settings before connecting."
         )
         self._feedback.show()
         return profiles[0] if profiles else None

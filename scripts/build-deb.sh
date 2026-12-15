@@ -164,6 +164,7 @@ rm -f \
   "${STAGING}${VENV_DIR}/bin/wheel" \
   "${STAGING}${VENV_DIR}/bin/open40vpn-helper" \
   "${STAGING}${VENV_DIR}/bin/open40vpn-gui" \
+  "${STAGING}${VENV_DIR}/bin/open40vpn-encrypt-psk" \
   "${STAGING}${VENV_DIR}/bin/activate" \
   "${STAGING}${VENV_DIR}/bin/activate.csh" \
   "${STAGING}${VENV_DIR}/bin/activate.fish" \
@@ -195,6 +196,12 @@ cat > "${STAGING}/usr/bin/${PACKAGE_NAME}" <<EOF
 exec ${VENV_DIR}/bin/python -m open40vpn "\$@"
 EOF
 chmod 0755 "${STAGING}/usr/bin/${PACKAGE_NAME}"
+
+cat > "${STAGING}/usr/bin/open40vpn-encrypt-psk" <<EOF
+#!/bin/sh
+exec ${VENV_DIR}/bin/python -m open40vpn.profiles.xml_psk "\$@"
+EOF
+chmod 0755 "${STAGING}/usr/bin/open40vpn-encrypt-psk"
 
 build_package_openfortivpn
 build_package_forticlient_vid

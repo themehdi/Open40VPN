@@ -60,6 +60,7 @@ Changelog = "https://github.com/themehdi/Open40VPN/blob/main/CHANGELOG.md"
 open40vpn = "open40vpn.app:main"
 open40vpn-gui = "open40vpn.app:main"
 open40vpn-helper = "open40vpn.helper.main:main"
+open40vpn-encrypt-psk = "open40vpn.profiles.xml_psk:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

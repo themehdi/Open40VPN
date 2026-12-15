@@ -1,0 +1,104 @@
+name: XML PSK test build
+
+on:
+  push:
+    branches:
+      - feature/xml-psk-import
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: ubuntu-24.04
+            image: ubuntu:24.04
+            python: "3.12"
+          - target: debian-13
+            image: debian:13
+            python: "3.13"
+          - target: ubuntu-26.04
+            image: ubuntu:26.04
+            python: "3.14"
+    steps:
+      - name: Checkout test commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build and test in the target distribution
+        env:
+          TARGET: ${{ matrix.target }}
+          IMAGE: ${{ matrix.image }}
+          PYTHON_MINOR: ${{ matrix.python }}
+          TAG: v2.5.4
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e TARGET -e PYTHON_MINOR -e TAG \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            -e QT_QPA_PLATFORM=offscreen -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+            "$IMAGE" bash -euxo pipefail -c '
+              . /etc/os-release
+              test "${ID}-${VERSION_ID}" = "$TARGET"
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -o Acquire::Retries=3 update
+              apt-get install -y --no-install-recommends \
+                ca-certificates curl git iproute2 build-essential autoconf automake binutils \
+                dpkg-dev gzip xz-utils pkg-config libssl-dev \
+                "python${PYTHON_MINOR}" "python${PYTHON_MINOR}-venv" python3 \
+                strongswan strongswan-charon strongswan-swanctl \
+                libcharon-extauth-plugins libcharon-extra-plugins \
+                libdbus-1-3 libegl1 libasound2t64 libatk1.0-0t64 libatk-bridge2.0-0t64 \
+                libatspi2.0-0t64 libcups2t64 libdrm2 libgbm1 libnspr4 libnss3 \
+                libpango-1.0-0 libpulse0 libx11-xcb1 libxcomposite1 libxdamage1 \
+                libxfixes3 libxkbfile1 libxrandr2 libxshmfence1 libxss1 libxtst6 \
+                libfontconfig1 libgl1 libglib2.0-0t64 libxcb-cursor0 libxcb-icccm4 \
+                libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+                libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libxkbcommon0
+              getent group "$BUILD_GID" >/dev/null || groupadd -g "$BUILD_GID" builder
+              useradd -m -u "$BUILD_UID" -g "$BUILD_GID" -s /bin/bash builder
+              runuser -u builder -- bash -euxo pipefail -c '"'"'
+                "/usr/bin/python${PYTHON_MINOR}" -m venv /home/builder/test-venv
+                . /home/builder/test-venv/bin/activate
+                python -m pip install -e ".[dev]"
+                ruff check src tests
+                ruff format --check src tests
+                python scripts/check-version-consistency.py --require-tag --expected-tag "$TAG"
+                python -m pytest
+                bash scripts/build-deb.sh
+                DEB="dist/open40vpn_${TAG#v}-1_amd64.deb"
+                test -f "$DEB"
+                python scripts/check-version-consistency.py --require-tag --expected-tag "$TAG" --deb "$DEB"
+                bash scripts/inspect-deb.sh "$DEB"
+                test "$(dpkg-deb -f "$DEB" X-Open40VPN-Target)" = "$TARGET"
+                dpkg-deb -f "$DEB" Depends | grep -F "python${PYTHON_MINOR},"
+                PLUGIN="native/fvl-forticlient-vid/libstrongswan-fvl-forticlient-vid.so"
+                bash scripts/check-fvl-forticlient-vid-symbols.sh "$PLUGIN"
+                LD_LIBRARY_PATH=/usr/lib/ipsec ldd -r "$PLUGIN"
+                test "$(stat -c %s "$DEB")" -le 209715200
+                NAMED="dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
+                mv "$DEB" "$NAMED"
+                (cd dist && sha256sum "$(basename "$NAMED")" > "$(basename "$NAMED").sha256")
+              '"'"'
+              apt-get -s --no-remove install "/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
+            '
+
+      - name: Upload distribution-specific package
+        uses: actions/upload-artifact@v4
+        with:
+          name: xml-psk-test-${{ matrix.target }}
+          path: |
+            dist/*.deb
+            dist/*.sha256
+          if-no-files-found: error
+
