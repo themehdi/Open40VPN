@@ -19,6 +19,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - [Features](#features)
 - [Compatibility](#compatibility)
 - [Installation](#installation)
+  - [Install the prebuilt `.deb` package (recommended)](#install-the-prebuilt-deb-package-recommended)
   - [One-command source installation](#one-command-source-installation)
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
@@ -55,11 +56,11 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | --- | --- |
 | Ubuntu 24.04 LTS amd64 | Primary target |
 | Debian 13 amd64 | Validation target; renamed build retest pending |
-| Ubuntu 26.04 LTS amd64 | Experimental source builds; not live validated |
+| Ubuntu 26.04 LTS amd64 | Experimental package and source builds; not live validated |
 | Other Linux distributions | Not supported yet |
 | SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
 | XML import and connection automation | Experimental |
-| Embedded SAML browser | Experimental, IKEv2 SAML source installs |
+| Embedded SAML browser | Experimental, IKEv2 SAML |
 | Live VPN traffic dashboard | Experimental |
 | IKEv2 session resumption | Research required |
 | Windows and macOS | Not supported |
@@ -68,7 +69,48 @@ Compatibility depends on FortiOS, gateway configuration, identity provider polic
 
 ## Installation
 
-Check [Releases](https://github.com/themehdi/Open40VPN/releases) for packages published by this repository. No independently built package containing the new features has been verified yet.
+### Install the prebuilt `.deb` package (recommended)
+
+Open40VPN v2.5.4 provides separate amd64 packages built and tested by GitHub Actions for Ubuntu 24.04 LTS, Debian 13, and Ubuntu 26.04 LTS. No local compilation is needed. Download the package for your exact distribution from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.5.4); do not install a package built for another distribution.
+
+Before installing or upgrading, disconnect and exit any VPN client. If OpenFortiClient (the previous project name) is installed, back up its profiles and remove that package first with `sudo apt purge openforticlient`. Do not remove shared strongSwan dependencies. If you already run a configured system VPN, review the [strongSwan and DNS prerequisites](#build-from-source) first or use the source installer for its preflight checks.
+
+#### Ubuntu 24.04 LTS
+
+```bash
+wget -O open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb && \
+  wget -O open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb
+```
+
+#### Debian 13 (Trixie)
+
+```bash
+wget -O open40vpn_2.5.4-1_debian-13_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_debian-13_amd64.deb && \
+  wget -O open40vpn_2.5.4-1_debian-13_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_debian-13_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.5.4-1_debian-13_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.5.4-1_debian-13_amd64.deb
+```
+
+#### Ubuntu 26.04 LTS (experimental)
+
+```bash
+wget -O open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb && \
+  wget -O open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.5.4/open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.5.4-1_ubuntu-26.04_amd64.deb
+```
+
+The checksum must pass before APT runs. Ubuntu 26.04 remains experimental pending live VPN validation. A successful package build is not a guarantee of compatibility with every VPN gateway or authentication policy.
+
+After installation, launch the application from your desktop menu or run:
+
+```bash
+open40vpn
+```
+
+For an existing Open40VPN installation, use the same commands to upgrade, or select **About → Software Updates → Stable releases** in the GUI. Disconnect and quit the app before upgrading. See [Releases](https://github.com/themehdi/Open40VPN/releases/latest) for newer packages.
 
 ### One-command source installation
 
@@ -89,8 +131,8 @@ The flags authorize the experimental Ubuntu 26.04 target, installation of system
 
 Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
 
-To skip compilation with an existing trusted Ubuntu 24.04 package, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.4-1_amd64.deb`.
+To skip compilation with an existing trusted package matching your distribution, use
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 example).
 The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 ## Uninstall
@@ -319,7 +361,7 @@ When reporting an issue, include the Linux distribution, build version, VPN type
 - Validate optional embedded SAML authentication and Entra ID Conditional Access compatibility.
 - Investigate FortiGate-compatible IKEv2 session resumption.
 - Improve network-change recovery, sleep recovery, diagnostics and Linux distribution coverage.
-- Establish independent package builds and a secure release/update channel.
+- Continue validating automated distribution-specific package builds and the release/update channel.
 
 ## Documentation
 
