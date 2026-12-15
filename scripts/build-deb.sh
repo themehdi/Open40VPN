@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_NAME="open40vpn"
-VERSION="2.5.2"
+VERSION="2.5.3"
 REVISION="1"
 ARCH="amd64"
 DEB_VERSION="${VERSION}-${REVISION}"

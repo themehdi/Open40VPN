@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.3] - 2026-12-15
+
+- Display the project maintainer as Mehdi in About and package metadata.
+- Synchronize version information for the 2.5.3 build.
+
 ## [2.5.2] - 2026-12-15
 
 - Bundle matching Qt WebEngine libraries for optional embedded IKEv2 SAML authentication.
