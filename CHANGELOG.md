@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.4] - 2026-12-15
+
+- Correct the release workflow regression test for the three-distribution build matrix.
+- Supersede v2.5.3, which had no published binary packages.
+
 ## [2.5.3] - 2026-12-15
 
 - Display the project maintainer as Mehdi in About and package metadata.
