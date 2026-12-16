@@ -25,8 +25,12 @@ from open40vpn.profiles.model import (
     unique_imported_name,
 )
 from open40vpn.profiles.storage import ProfileStore
-from open40vpn.profiles.transfer import export_profile_document, parse_exported_profile
-from open40vpn.system.psk_store import PskStore, default_psk_store
+from open40vpn.profiles.transfer import (
+    ProfileTransferError,
+    export_profile_document,
+    parse_exported_profile,
+)
+from open40vpn.system.psk_store import PskStore, PskStoreError, default_psk_store
 
 _UNSET = object()
 
@@ -245,8 +249,12 @@ class ProfileManager:
             ssl_local_dns_domains=fields.get("ssl_local_dns_domains", ()),
         )
 
-    def import_profiles(self, payloads: list[dict[str, object]]) -> list[ConnectionProfile]:
-        """Validate a batch before saving it once, without importing secrets."""
+    def import_profiles(
+        self, payloads: list[dict[str, object]], *, psks: list[str | None] | None = None
+    ) -> list[ConnectionProfile]:
+        """Validate a batch; store separately supplied PSKs only in the secure keyring."""
+        if psks is not None and len(psks) != len(payloads):
+            raise ProfileTransferError("Invalid PSK batch.")
         pending: list[ConnectionProfile] = []
         names = [item.name for item in self._profiles]
         for payload in payloads:
@@ -258,11 +266,24 @@ class ProfileManager:
             names.append(profile.name)
         if pending:
             previous = self._profiles
-            self._profiles = previous + pending
+            staged: list[str] = []
             try:
+                for profile, psk in zip(pending, psks or [None] * len(pending), strict=True):
+                    if psk is not None:
+                        if profile.vpn_type != "ipsec":
+                            raise ProfileTransferError("PSK requires an IPsec profile.")
+                        staged.append(profile.id)
+                        self._psk_store.set(profile.id, psk)
+                self._profiles = previous + pending
                 self.save()
-            except Exception:
+            except Exception as exc:
                 self._profiles = previous
+                for profile_id in staged:
+                    self._psk_store.delete(profile_id)
+                if isinstance(exc, PskStoreError):
+                    raise ProfileTransferError(
+                        "Unable to save PSKs in the secure keyring."
+                    ) from None
                 raise
             for listener in list(self._listeners):
                 listener()
