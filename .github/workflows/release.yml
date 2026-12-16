@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - "release/v*.*.*"
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -21,6 +23,7 @@ jobs:
   prepare:
     name: Resolve stable tag
     if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/v')) ||
       (github.ref_type == 'tag' && !contains(github.ref_name, '-')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
@@ -29,6 +32,7 @@ jobs:
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
       sha: ${{ steps.tag.outputs.sha }}
+      rpm: ${{ steps.tag.outputs.rpm }}
     steps:
       - name: Validate release tag
         id: tag
@@ -37,15 +41,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            TAG="${TAG#release/}"
+            SHA="$GITHUB_SHA"
+          else
+            SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          fi
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease \
               --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName' | grep -Fx "$TAG"
           fi
-          SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          # The RPM is required from 2.6.0 onward, not for historical backfills.
+          IFS=. read -r major minor patch <<< "${TAG#v}"
+          if ((10#$major > 2 || (10#$major == 2 && 10#$minor >= 6))); then
+            echo "rpm=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rpm=false" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: Build ${{ matrix.target }}
@@ -141,9 +157,43 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
+  build-rpm:
+    name: Build Fedora 44 RPM
+    needs: prepare
+    if: needs.prepare.outputs.rpm == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Build, install, test and uninstall in Fedora 44
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e TAG \
+            fedora:44 bash scripts/test-fedora-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-package-44
+          path: |
+            dist/*.rpm
+            dist/*.sha256
+          if-no-files-found: error
+
   publish:
     name: Attach all packages to GitHub Release
-    needs: [prepare, build]
+    needs: [prepare, build, build-rpm]
+    if: >-
+      always() && needs.prepare.result == 'success' && needs.build.result == 'success' &&
+      ((needs.prepare.outputs.rpm == 'true' && needs.build-rpm.result == 'success') ||
+       (needs.prepare.outputs.rpm == 'false' && needs.build-rpm.result == 'skipped')) &&
+      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -157,7 +207,16 @@ jobs:
           merge-multiple: true
           path: dist
 
+      - name: Download Fedora RPM
+        if: needs.prepare.outputs.rpm == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: fedora-package-44
+          path: dist
+
       - name: Verify complete release set
+        env:
+          RPM_REQUIRED: ${{ needs.prepare.outputs.rpm }}
         run: |
           set -euo pipefail
           cd dist
@@ -168,6 +227,12 @@ jobs:
             sha256sum -c "$name.sha256"
             test "$(dpkg-deb -f "$name" X-Open40VPN-Target)" = "$target"
           done
+          if [[ "$RPM_REQUIRED" == true ]]; then
+            name="open40vpn-${TAG#v}-1.fc44.x86_64.rpm"
+            test -s "$name"
+            test -s "$name.sha256"
+            sha256sum -c "$name.sha256"
+          fi
           # Keep the original Ubuntu 24.04 naming for existing APT tooling.
           # Backfills leave the original published legacy asset untouched.
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
@@ -188,9 +253,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          files: |
-            dist/*.deb
-            dist/*.sha256
+          files: dist/*
           fail_on_unmatched_files: true
           generate_release_notes: ${{ github.event_name == 'push' }}
         env:

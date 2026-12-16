@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: bash open40vpn-uninstall.sh [--help]
 
-Uninstall the Open40VPN Debian package on Ubuntu or Debian.
+Uninstall the Open40VPN package on Ubuntu, Debian or Fedora 44.
 Run as your ordinary desktop user with sudo access.
 Disconnect all Open40VPN tunnels and fully quit the GUI first.
 Preserves user profiles, settings, credentials and exported backups.
@@ -25,7 +25,12 @@ case $# in
   *) usage >&2; exit 2 ;;
 esac
 [[ $EUID -ne 0 ]] || die "Run as your ordinary desktop user, not root."
-command -v dpkg >/dev/null || die "dpkg is required."
+. /etc/os-release
+case "${ID:-}-${VERSION_ID:-}" in
+  fedora-44) command -v rpm >/dev/null || die "rpm is required." ;;
+  ubuntu-*|debian-*) command -v dpkg >/dev/null || die "dpkg is required." ;;
+  *) die "Unsupported distribution." ;;
+esac
 command -v sudo >/dev/null || die "sudo is required."
 command -v pgrep >/dev/null || die "pgrep is required."
 sudo -v
@@ -53,20 +58,31 @@ if sudo test -d /usr/lib/open40vpn/dev-src ||
    sudo test -e /usr/libexec/open40vpn/vpn-helper.released; then
   die "Development helper artifacts detected. Review the development helper restoration procedure before removing the package."
 fi
-status="$(dpkg-query -W -f='${db:Status-Status}' open40vpn 2>/dev/null || true)"
-case "$status" in
-  ""|not-installed)
-    if sudo test -e /usr/libexec/open40vpn/vpn-helper; then
-      die "A non-package helper remains; manual development cleanup is required."
-    fi
+if [[ ${ID:-} == fedora ]]; then
+  if rpm -q open40vpn >/dev/null 2>&1; then
+    # Erase only the application; RPM checks reverse dependencies.
+    sudo rpm -e open40vpn
+  elif sudo test -e /usr/libexec/open40vpn/vpn-helper; then
+    die "A non-package helper remains; manual development cleanup is required."
+  else
     echo "Open40VPN package is not installed."
-    ;;
-  *)
-    # dpkg purges only the named package and refuses dependency violations.
-    # Do not use autoremove or force options.
-    sudo dpkg --purge open40vpn
-    ;;
-esac
+  fi
+else
+  status="$(dpkg-query -W -f='${db:Status-Status}' open40vpn 2>/dev/null || true)"
+  case "$status" in
+    ""|not-installed)
+      if sudo test -e /usr/libexec/open40vpn/vpn-helper; then
+        die "A non-package helper remains; manual development cleanup is required."
+      fi
+      echo "Open40VPN package is not installed."
+      ;;
+    *)
+      # dpkg purges only the named package and refuses dependency violations.
+      # Do not use autoremove or force options.
+      sudo dpkg --purge open40vpn
+      ;;
+  esac
+fi
 # Remove only the current user's app-specific autostart file without sudo.
 # XDG_CONFIG_HOME must be absolute; reject an invalid path.
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"

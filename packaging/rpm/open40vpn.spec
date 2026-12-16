@@ -5,8 +5,8 @@
 %global __os_install_post %{nil}
 Name: open40vpn
 Version: %{app_version}
-Release: 0.3.rpmtest%{?dist}
-Summary: Experimental Fedora desktop VPN client (branch build)
+Release: 1%{?dist}
+Summary: Open-source SSL VPN and IPsec desktop client
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
 ExclusiveArch: x86_64
@@ -25,7 +25,7 @@ Requires: gnome-keyring
 Recommends: (gnome-shell-extension-appindicator if gnome-shell)
 
 %description
-Development-only Fedora 44 RPM of Open40VPN. Not an official Fortinet client.
+Open40VPN for Fedora 44. Not an official Fortinet client.
 The package contains a private Python environment and openfortivpn binary.
 Uses Fedora's strongSwan with the application-owned compatibility plugin.
 

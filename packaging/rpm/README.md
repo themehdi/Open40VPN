@@ -1,28 +1,32 @@
-# Fedora RPM development (not released)
+# Fedora 44 RPM
 
-Branch: feature/rpm-fedora. Initial target: Fedora 44 x86_64. This prototype
-keeps the existing 2.5.5 application version and uses a non-release RPM revision
-(0.3.rpmtest.fc44). It must not be merged or published until testing succeeds.
+Open40VPN v2.6.0 supports Fedora 44 x86_64 with native RPM packaging.
+The release workflow builds the RPM alongside Ubuntu and Debian packages.
+It verifies the matching signed Fedora strongSwan SRPM, bundled Qt/Python
+environment, openfortivpn, native plugin, package installation, About and
+Diagnostics, and safe removal.
 
-The development Actions workflow installs build dependencies in a Fedora 44
-container, compiles the native compatibility plugin against the exact installed
-strongSwan SRPM (trusted Fedora signature required), builds the private GUI
-environment and bundled openfortivpn, builds an RPM and smoke-tests installation,
-imports and removal. Artifacts are for testing only; the release workflow is untouched.
+## Install and upgrade
 
-## Manual build on a Fedora 44 test VM
+Use the distro-aware [one-command installer](../../README.md#one-command-source-installation)
+or [prebuilt RPM](../../README.md#install-the-fedora-rpm). On Fedora the source
+installer installs DNF build dependencies and builds against the exact installed
+strongSwan version. It does not modify DNS or disable existing VPN services.
+Disconnect and fully exit Open40VPN before upgrading or removing it.
 
-Install the same dependencies listed in .github/workflows/rpm-development.yml,
-then as the normal desktop user run:
+## Manual build on Fedora 44
 
+Clone the repository. As an ordinary desktop user with sudo access:
+
+    bash scripts/fedora-build-deps.sh
     bash scripts/build-rpm.sh
+    (cd dist && sha256sum -c open40vpn-2.6.0-1.fc44.x86_64.rpm.sha256)
+    bash install.sh --rpm dist/open40vpn-2.6.0-1.fc44.x86_64.rpm
 
-Review the output and package checksum before use. On a clean test VM only,
-install the resulting RPM using `sudo dnf install ./dist/<package>.rpm`.
-Do not enable or disable existing system VPN daemons or modify SELinux settings.
-If UDP ports 500/4500 are occupied, investigate instead of stopping an active VPN.
-After disconnecting and quitting the app, uninstall using `sudo rpm -e open40vpn`;
-the package does not delete user profiles.
+For the exact generated filename, see the build output. Do not disable SELinux
+or stop existing system VPN daemons. Review any conflicts on UDP 500/4500.
+Use the [uninstaller](../../README.md#uninstall) to safely remove the app
+without removing shared dependencies, profiles or credentials.
 
 ## GNOME system tray support
 
@@ -43,11 +47,9 @@ the installed helper's version and wire protocol without privilege escalation.
 The Fedora CI smoke test verifies these labels against the installed package,
 including swanctl, strongSwan, the bundled openfortivpn, Python and Qt.
 
-Current limitations: RPM-only build and experimental CI; existing one-line APT
-installer/uninstaller and GUI updater are not yet RPM-aware. Initial desktop testing confirmed XML import, VPN connectivity and GNOME tray
-behavior after enabling the extension. Broader live tunnel and SELinux policy
-validation remains pending. Test both full and split tunnel,
-DNS restoration, IKEv2 SAML/MFA, SSL and reconnect on a clean Fedora desktop.
-Never disable SELinux to make the application work. Rocky/Alma/RHEL and openSUSE
-remain future targets. Build packages separately per Fedora version and rebuild
-after strongSwan updates.
+Limitations: RPM upgrades are manual through DNF or the source installer, not
+the GUI updater. Fedora desktop testing confirmed XML import, IPsec connectivity
+and GNOME tray behavior after enabling the extension. Broader live testing of
+SSL, split and full tunnel DNS restoration, reconnect and SELinux policies
+remains ongoing. Rocky/Alma/RHEL and openSUSE are not included in this release.
+Build separately for each Fedora version and rebuild after strongSwan updates.
