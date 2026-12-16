@@ -58,6 +58,14 @@ def test_rocky_requires_explicit_experimental_and_repository_opt_in() -> None:
     assert "rocky-9|rocky-9.*|rocky-10|rocky-10.*)" in script
     assert "scripts/rocky-build-deps.sh" in script
     assert "((ENABLE_ROCKY_REPOS)) ||" in script
-    assert "0.1.rpmtest.el" in script
+    assert "0.2.rpmtest.el" in script
     assert "sudo dnf config-manager --set-enabled crb" in script
     assert "sudo dnf -y install epel-release" in script
+
+
+def test_rocky_installer_prints_tray_setup_without_modifying_desktop() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert 'if [[ "$ID" == rocky ]] && rpm -q gnome-shell' in script
+    assert 'echo "  gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"' in script
+    assert "sudo gnome-extensions" not in script
+    assert "gsettings set" not in script

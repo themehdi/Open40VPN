@@ -233,3 +233,10 @@ def test_fedora_release_rpm_metadata() -> None:
     assert "Requires: strongswan = %{ss_evr}" in spec
     assert "gnome-shell-extension-appindicator if gnome-shell" in spec
     assert "open40vpn-$VERSION-1.fc44.x86_64.rpm" in build
+
+
+def test_rocky_rpm_requires_appindicator_only_on_gnome() -> None:
+    spec = (ROOT / "packaging" / "rpm" / "open40vpn-rocky.spec").read_text(encoding="utf-8")
+    assert "Requires: (gnome-shell-extension-appindicator if gnome-shell)" in spec
+    assert "Release: 0.2.rpmtest.el%{rocky_major}" in spec
+    assert "Recommends: (gnome-shell-extension-appindicator if gnome-shell)" not in spec

@@ -22,7 +22,7 @@ CI tests Rocky 9 and 10 separately. Download the RPM and its checksum for
 your exact major release from the CI run artifacts. Verify the checksum,
 then disconnect and fully exit Open40VPN before running:
 
-    bash install.sh --experimental --enable-rocky-repos --rpm /path/to/open40vpn-2.6.0-0.1.rpmtest.el9.x86_64.rpm
+    bash install.sh --experimental --enable-rocky-repos --rpm /path/to/open40vpn-2.6.0-0.2.rpmtest.el9.x86_64.rpm
 
 The corresponding Rocky 10 filename uses .el10. The installer will not
 stop system VPN daemons or modify resolver configuration. It refuses
@@ -35,11 +35,22 @@ the standalone installer with --revision for that exact commit and the
 --experimental and --enable-rocky-repos flags. This installs prerequisites
 and compiles against the installed native libraries.
 
-GNOME tray support requires the AppIndicator extension to be installed
-and enabled for the desktop user. The RPM weakly recommends the extension
-if GNOME Shell is present; availability varies by EPEL release. Do not
-install an incompatible Fedora extension RPM on Rocky. If unavailable,
-test the GUI with its normal Exit behavior until tray support is available.
+GNOME tray support requires the AppIndicator extension to be installed and
+enabled for the desktop user. The Rocky RPM requires the compatible EPEL
+`gnome-shell-extension-appindicator` package if GNOME Shell is installed,
+even when DNF weak dependencies are disabled. Non-GNOME desktops do not
+require it. Do not install a Fedora extension RPM on Rocky.
+
+After first installing the extension, log out and log back in. Enable it
+as your regular GNOME desktop user (no sudo):
+
+    gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+
+Restart Open40VPN and select **Settings → Close button behavior → Minimize
+to system tray**. The installer prints this guidance; it does not change
+user GNOME extension settings or enable globally disabled extensions.
+The desktop tray and close-button behavior have been validated on a
+Rocky 9.9 VM. Rocky 10 still requires a live desktop test.
 
 For removal after disconnecting and quitting:
 

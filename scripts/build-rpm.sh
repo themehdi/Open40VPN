@@ -257,7 +257,7 @@ if [[ "$ID" == rocky ]]; then
   rpmbuild -bb "$ROOT/packaging/rpm/open40vpn-rocky.spec" \
     --define "_topdir $top" --define "app_version $VERSION" \
     --define "rocky_major $ROCKY_MAJOR" --define "strongswan_evr $(rpm -q --qf '%{EVR}' strongswan)"
-  out="$top/RPMS/x86_64/open40vpn-$VERSION-0.1.rpmtest.el$ROCKY_MAJOR.x86_64.rpm"
+  out="$top/RPMS/x86_64/open40vpn-$VERSION-0.2.rpmtest.el$ROCKY_MAJOR.x86_64.rpm"
 else
   rpmbuild -bb "$ROOT/packaging/rpm/open40vpn.spec" \
     --define "_topdir $top" --define "app_version $VERSION" \
