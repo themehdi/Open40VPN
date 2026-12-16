@@ -38,7 +38,7 @@ jobs:
             -v "$PWD:/work" -w /work \
             -e MAJOR -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
             -e QT_QPA_PLATFORM=offscreen -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
-            "rockylinux:$MAJOR" bash scripts/test-rocky-rpm.sh
+            "quay.io/rockylinux/rockylinux:$MAJOR" bash scripts/test-rocky-rpm.sh
       - uses: actions/upload-artifact@v4
         with:
           name: rocky-${{ matrix.major }}-rpm
@@ -62,4 +62,4 @@ jobs:
           docker run --rm --platform linux/amd64 \
             -v "$PWD:/work" -w /work -e TAG \
             -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
-            fedora:44 bash scripts/test-fedora-rpm.sh
+            quay.io/fedora/fedora:44 bash scripts/test-fedora-rpm.sh
