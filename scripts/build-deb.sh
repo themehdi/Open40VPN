@@ -20,6 +20,13 @@ OPENFORTIVPN_URL="https://github.com/adrienverge/openfortivpn/archive/refs/tags/
 
 DIST="${ROOT}/dist"
 STAGING="${ROOT}/build/deb-staging"
+FORMAT="${1:---deb}"
+[[ "$FORMAT" == --deb || "$FORMAT" == --rpm-stage ]] || { echo "Unknown build format" >&2; exit 2; }
+PLUGIN_DIR=/usr/lib/ipsec/plugins
+if [[ "$FORMAT" == --rpm-stage ]]; then
+  STAGING="${ROOT}/build/rpm-staging"
+  PLUGIN_DIR=/usr/lib64/strongswan/plugins
+fi
 
 die() {
   echo "error: $*" >&2
@@ -86,9 +93,9 @@ build_package_forticlient_vid() {
   "${ROOT}/scripts/build-fvl-forticlient-vid.sh" build
   [[ -f "${built}" ]] || die "FortiClient compatibility plugin was not built"
   install -d -m 0755 \
-    "${STAGING}/usr/lib/ipsec/plugins" \
+    "${STAGING}${PLUGIN_DIR}" \
     "${STAGING}/usr/libexec/${PACKAGE_NAME}/plugins"
-  install -m 0644 "${built}" "${STAGING}/usr/lib/ipsec/plugins/${soname}"
+  install -m 0644 "${built}" "${STAGING}${PLUGIN_DIR}/${soname}"
   install -m 0644 "${built}" "${STAGING}/usr/libexec/${PACKAGE_NAME}/plugins/${soname}"
   if [[ -e "${STAGING}/etc/strongswan.d/charon/fvl-forticlient-vid.conf" ]]; then
     die "refusing to ship a system charon plugin conf"
@@ -102,16 +109,27 @@ case "$TARGET" in
   ubuntu-24.04) SYSTEM_PYTHON="/usr/bin/python3.12"; SSL_PACKAGE=libssl3; GLIB_PACKAGE=libglib2.0-0 ;;
   ubuntu-26.04) SYSTEM_PYTHON="/usr/bin/python3.14"; SSL_PACKAGE=libssl3t64; GLIB_PACKAGE=libglib2.0-0t64 ;;
   debian-13) SYSTEM_PYTHON="/usr/bin/python3.13"; SSL_PACKAGE=libssl3t64; GLIB_PACKAGE=libglib2.0-0t64 ;;
+  rocky-9*|rocky-10*)
+    [[ "$FORMAT" == --rpm-stage ]] || die "Use scripts/build-rpm.sh on Rocky Linux"
+    SYSTEM_PYTHON=/usr/bin/python3.12
+    ;;
   *) die "Unsupported build target: $TARGET" ;;
 esac
-[[ "$(dpkg --print-architecture)" == "$ARCH" ]] || die "amd64 build required"
+if [[ "$FORMAT" == --rpm-stage ]]; then
+  [[ "$TARGET" == rocky-9* || "$TARGET" == rocky-10* ]] || die "Rocky Linux required"
+  [[ $(uname -m) == x86_64 ]] || die "x86_64 build required"
+else
+  [[ "$(dpkg --print-architecture)" == "$ARCH" ]] || die "amd64 build required"
+fi
 [[ -x "$SYSTEM_PYTHON" ]] || die "Missing distro Python: $SYSTEM_PYTHON"
 PYTHON_MINOR="$("$SYSTEM_PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 echo "Building for $TARGET with Python $PYTHON_MINOR"
 
 [[ "$(id -u)" -ne 0 ]] || die "do not run this build as root"
 [[ -f "${ROOT}/pyproject.toml" ]] || die "run from the repository (missing pyproject.toml)"
-command -v dpkg-deb >/dev/null || die "dpkg-deb is required (install dpkg-dev)"
+if [[ "$FORMAT" == --deb ]]; then
+  command -v dpkg-deb >/dev/null || die "dpkg-deb is required (install dpkg-dev)"
+fi
 command -v gcc >/dev/null || die "gcc is required to build openfortivpn"
 command -v make >/dev/null || die "make is required to build openfortivpn"
 command -v pkg-config >/dev/null || die "pkg-config is required to build openfortivpn"
@@ -204,13 +222,17 @@ build_package_forticlient_vid
   tail -n +2 "${ROOT}/packaging/libexec/vpn-helper"
 } > "${STAGING}${HELPER_PATH}"
 chmod 0755 "${STAGING}${HELPER_PATH}"
-install -m 0644 "${ROOT}/packaging/libexec/update.py" "${STAGING}/usr/libexec/${PACKAGE_NAME}/update.py"
+if [[ "$FORMAT" == --deb ]]; then
+  install -m 0644 "${ROOT}/packaging/libexec/update.py" "${STAGING}/usr/libexec/${PACKAGE_NAME}/update.py"
+fi
 
 install -m 0644 "${ROOT}/packaging/polkit/com.open40vpn.policy" \
   "${STAGING}/usr/share/polkit-1/actions/com.open40vpn.policy"
-install -d -m 0755 "${STAGING}/usr/share/open40vpn/apparmor"
-install -m 0644 "${ROOT}/packaging/apparmor/usr.sbin.swanctl.local" \
-  "${STAGING}/usr/share/open40vpn/apparmor/usr.sbin.swanctl.local"
+if [[ "$FORMAT" == --deb ]]; then
+  install -d -m 0755 "${STAGING}/usr/share/open40vpn/apparmor"
+  install -m 0644 "${ROOT}/packaging/apparmor/usr.sbin.swanctl.local" \
+    "${STAGING}/usr/share/open40vpn/apparmor/usr.sbin.swanctl.local"
+fi
 install -m 0644 "${ROOT}/packaging/desktop/open40vpn.desktop" \
   "${STAGING}/usr/share/applications/open40vpn.desktop"
 install -m 0644 "${ROOT}/src/open40vpn/resources/icons/open40vpn.svg" \
@@ -223,8 +245,10 @@ install -m 0644 "${ROOT}/packaging/debian/copyright" \
 install -m 0644 "${ROOT}/LICENSE" \
   "${STAGING}/usr/share/doc/${PACKAGE_NAME}/LICENSE"
 
-install -m 0755 "${ROOT}/packaging/debian/postinst" "${STAGING}/DEBIAN/postinst"
-install -m 0755 "${ROOT}/packaging/debian/postrm" "${STAGING}/DEBIAN/postrm"
+if [[ "$FORMAT" == --deb ]]; then
+  install -m 0755 "${ROOT}/packaging/debian/postinst" "${STAGING}/DEBIAN/postinst"
+  install -m 0755 "${ROOT}/packaging/debian/postrm" "${STAGING}/DEBIAN/postrm"
+fi
 
 if find "${STAGING}" \( \
     -name '.git' -o -name '.venv' -o -name 'profiles.json' -o \
@@ -241,6 +265,13 @@ if grep -RIn --binary-files=without-match \
     "${STAGING}${VENV_DIR}/bin" \
     "${STAGING}${VENV_DIR}/pyvenv.cfg"; then
   die "staging still contains the development checkout path"
+fi
+
+if [[ "$FORMAT" == --rpm-stage ]]; then
+  rm -rf "${STAGING}/DEBIAN"
+  find "${STAGING}" -type d -exec chmod 0755 {} +
+  find "${STAGING}" -type f -exec chmod u+rw,go+r,go-w,u-s,g-s {} +
+  exit 0
 fi
 
 INSTALLED_SIZE="$(python3 - "${STAGING}" <<'PY'

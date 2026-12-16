@@ -21,6 +21,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - [Installation](#installation)
   - [One-command source installation](#one-command-source-installation)
   - [Install the prebuilt `.deb` package](#install-the-prebuilt-deb-package)
+  - [Rocky Linux (experimental)](#rocky-linux-experimental)
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
 - [Getting started](#getting-started)
@@ -57,6 +58,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | Ubuntu 24.04 LTS amd64 | Primary target |
 | Debian 13 amd64 | Release packages built and tested by GitHub Actions; live VPN validation ongoing |
 | Ubuntu 26.04 LTS amd64 | Experimental package and source builds; not live validated |
+| Rocky Linux 9/10 x86_64 | Experimental RPM build path; CI and live VPN validation pending |
 | Other Linux distributions | Not supported yet |
 | SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
 | XML import and connection automation | Experimental |
@@ -136,6 +138,15 @@ open40vpn
 ```
 
 For an existing Open40VPN installation, use the same commands to upgrade, or select **About → Software Updates → Stable releases** in the GUI. Disconnect and quit the app before upgrading. See [Releases](https://github.com/themehdi/Open40VPN/releases/latest) for newer packages.
+
+### Rocky Linux (experimental)
+
+Native RPM packaging for Rocky Linux 9 and 10 (x86_64) is under development.
+Use a desktop test VM with a snapshot. This is not yet a supported stable
+release, and Ubuntu/Debian packages must not be reused.
+
+See the [Rocky Linux build and test guide](packaging/rpm/README.md) for
+prerequisites, installation, removal, and the current limitations.
 
 ## Uninstall
 

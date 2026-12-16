@@ -35,6 +35,17 @@ def architecture() -> str:
     return platform.machine() or "unknown"
 
 
+def is_rocky_linux() -> bool:
+    """Return whether the local OS identifies itself as Rocky Linux."""
+    try:
+        return any(
+            line in {"ID=rocky", 'ID="rocky"'}
+            for line in Path("/etc/os-release").read_text().splitlines()
+        )
+    except OSError:
+        return False
+
+
 def query_dpkg_version(package: str) -> str:
     """Return an installed Debian package version without running VPN binaries."""
     if not package or any(ch in package for ch in " \t\n/;|&"):
