@@ -22,7 +22,7 @@ jobs:
             fedora:44 bash -euxo pipefail -c '
               dnf -y install rpm-build rpmdevtools redhat-rpm-config dnf5-plugins patch git \
                 ca-certificates curl gcc make binutils autoconf automake pkgconf-pkg-config openssl-devel \
-                python3 python3-pip python3-pip-wheel strongswan polkit ppp iproute xdg-utils \
+                python3 python3-pip python-pip-wheel strongswan polkit ppp iproute xdg-utils \
                 systemd-resolved glib2 libgcc libstdc++ dbus-libs fontconfig libxkbcommon libxkbcommon-x11 \
                 libxcb xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
                 libX11 libX11-xcb libXext libXrender libXcomposite libXdamage libXfixes libXrandr libXScrnSaver libXtst libxshmfence libxkbfile \
