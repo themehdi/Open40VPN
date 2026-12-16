@@ -23,12 +23,12 @@ Usage: bash open40vpn-install.sh [--source | --deb PATH | --rpm PATH] [--experim
        [--disable-idle-strongswan] [--enable-resolved] [--enable-rocky-repos]
        [--enable-gentoo-use] [--gentoo-webengine] [--yes]
 Build locally on Ubuntu 24.04, Debian 13, Fedora 44 and Rocky Linux 9/10 x86_64.
-Ubuntu 26.04 and Gentoo amd64 glibc/systemd are experimental.
+Ubuntu 26.04 LTS is supported; Gentoo amd64 glibc/systemd is experimental.
 --source                    Build for the detected distribution (default).
 --revision SHA              Build an exact Git commit instead of main.
 --deb PATH                  Use a trusted matching Ubuntu 24.04 package only.
 --rpm PATH                  Use a trusted matching Fedora/Rocky RPM instead of building.
---experimental              Allow experimental Ubuntu 26.04 or Gentoo builds.
+--experimental              Allow experimental Gentoo builds.
 --enable-rocky-repos        Explicitly enable CRB and install EPEL for Rocky Linux.
 --enable-gentoo-use         Consent to scoped Portage USE settings for required dependencies.
 --gentoo-webengine          Also enable optional embedded SAML browser on Gentoo.
@@ -66,10 +66,8 @@ case "$TARGET" in
     [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
     ;;
   ubuntu-26.04)
-    ((EXPERIMENTAL)) || die "Experimental target $TARGET: rerun with --experimental."
     PYTHON_PACKAGE=python3
     [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
-    echo "WARNING: $TARGET is experimental; clean installer and broader VPN validation are pending."
     ;;
   fedora-44)
     [[ -z $DEB ]] || die "Use --rpm for Fedora 44."
@@ -88,7 +86,7 @@ case "$TARGET" in
     command -v emerge >/dev/null && command -v portageq >/dev/null || die "Portage is required."
     getconf GNU_LIBC_VERSION >/dev/null 2>&1 || die "Gentoo requires glibc."
     ;;
-  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, Rocky 9/10, and experimental Ubuntu 26.04/Gentoo." ;;
+  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04/26.04, Debian 13, Fedora 44, Rocky 9/10, and experimental Gentoo." ;;
 esac
 echo "Detected target: $TARGET"
 if [[ -n ${RPM_RELEASE:-} || $ID == gentoo ]]; then
