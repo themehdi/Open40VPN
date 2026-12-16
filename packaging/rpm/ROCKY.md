@@ -1,0 +1,54 @@
+# Experimental Rocky Linux 9 and 10 x86_64 RPMs
+
+The Rocky RPM path is separate from published Fedora assets. Builds use
+Python 3.12, a private Qt environment, bundled openfortivpn and the exact
+installed EPEL strongSwan ABI. The source RPM signature must be trusted,
+and the plugin is built using the distro-patched source.
+No Rocky RPM is a stable release asset until desktop validation succeeds.
+
+## Build on a test VM
+
+A Rocky Linux graphical desktop is required for live GUI and VPN tests.
+Open40VPN needs CRB and EPEL repositories; explicitly enable them after
+reviewing your distribution and organizational policy.
+
+As an ordinary user with sudo access, from a checkout of this experimental branch:
+
+    bash scripts/rocky-enable-repos.sh
+    bash scripts/rocky-build-deps.sh
+    bash scripts/build-rpm.sh
+
+CI tests Rocky 9 and 10 separately. Download the RPM and its checksum for
+your exact major release from the CI run artifacts. Verify the checksum,
+then disconnect and fully exit Open40VPN before running:
+
+    bash install.sh --experimental --enable-rocky-repos --rpm /path/to/open40vpn-2.6.0-0.1.rpmtest.el9.x86_64.rpm
+
+The corresponding Rocky 10 filename uses .el10. The installer will not
+stop system VPN daemons or modify resolver configuration. It refuses
+active IKE sockets, mismatched strongSwan package ABI, foreign plugins,
+and stale private VPN state. Keep SELinux enabled. Ensure your resolver
+is working and systemd-resolved is active before live VPN testing.
+
+For a one-command source build from the approved repository revision, use
+the standalone installer with --revision for that exact commit and the
+--experimental and --enable-rocky-repos flags. This installs prerequisites
+and compiles against the installed native libraries.
+
+GNOME tray support requires the AppIndicator extension to be installed
+and enabled for the desktop user. The RPM weakly recommends the extension
+if GNOME Shell is present; availability varies by EPEL release. Do not
+install an incompatible Fedora extension RPM on Rocky. If unavailable,
+test the GUI with its normal Exit behavior until tray support is available.
+
+For removal after disconnecting and quitting:
+
+    bash uninstall.sh
+
+Removes Open40VPN only; saved profiles, credentials, and shared dependencies
+are preserved. Existing EPEL/CRB configuration is not modified during removal.
+GUI update installation remains manual on RPM distros.
+
+Validate XML import, IKEv2 SAML and IPsec connectivity, SSL VPN, reconnect,
+split DNS, route restoration, tray behavior, and SELinux audit messages
+on a Rocky Workstation before requesting a stable release.

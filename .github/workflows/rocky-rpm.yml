@@ -1,0 +1,65 @@
+name: Rocky Linux RPM (experimental)
+
+on:
+  push:
+    branches:
+      - rocky-rpm
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "src/**"
+      - "packaging/**"
+      - "install.sh"
+      - "uninstall.sh"
+      - ".github/workflows/rocky-rpm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Rocky Linux ${{ matrix.major }} x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and validate installed RPM
+        env:
+          MAJOR: ${{ matrix.major }}
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e MAJOR -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            -e QT_QPA_PLATFORM=offscreen -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+            "rockylinux:$MAJOR" bash scripts/test-rocky-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rocky-${{ matrix.major }}-rpm
+          path: |
+            dist/*.rpm
+            dist/*.rpm.sha256
+          if-no-files-found: error
+
+  fedora-regression:
+    name: Fedora 44 RPM regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the existing Fedora build remains supported
+        run: |
+          TAG="v$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' pyproject.toml)"
+          export TAG
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work -e TAG \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            fedora:44 bash scripts/test-fedora-rpm.sh

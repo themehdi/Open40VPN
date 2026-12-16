@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from open40vpn.diagnostics import platform_info
 from open40vpn.diagnostics.export import format_environment_section
 from open40vpn.gui.about_page import AboutPage
@@ -23,8 +25,11 @@ RPM_VERSION = "2.5.5-0.3.rpmtest.fc44"
 STRONGSWAN_VERSION = "6.1.0-1.fc44"
 
 
-def test_native_package_query_uses_rpm_not_dpkg(monkeypatch) -> None:
-    monkeypatch.setattr(platform_info.platform, "freedesktop_os_release", lambda: {"ID": "fedora"})
+@pytest.mark.parametrize("distribution", ["fedora", "rocky"])
+def test_native_package_query_uses_rpm_not_dpkg(monkeypatch, distribution: str) -> None:
+    monkeypatch.setattr(
+        platform_info.platform, "freedesktop_os_release", lambda: {"ID": distribution}
+    )
     calls = []
 
     def fake_run(argv, **kwargs):

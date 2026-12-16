@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build a host-specific Fedora x86_64 RPM. Does not install, publish, or touch user config.
+# Build a host-specific Fedora or Rocky Linux x86_64 RPM. Does not install, publish, or touch user config.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -79,27 +79,35 @@ build_package_forticlient_vid() {
   local soname="libstrongswan-fvl-forticlient-vid.so"
   local built="${ROOT}/native/fvl-forticlient-vid/${soname}"
   local srpm expected source_dir
-  expected="$(rpm -q --qf '%{SOURCERPM}' strongswan)"
-  [[ "$expected" == strongswan-*.src.rpm ]] || die "Cannot determine matching strongSwan SRPM"
-  local top="${ROOT}/build/fedora-strongswan"
-  rm -rf "$top"
-  mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-  (cd "$top" && dnf download --source "$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' strongswan)")
-  srpm="$top/$expected"
-  [[ -f "$srpm" ]] || die "Exact installed strongSwan source RPM unavailable"
-  local sig
-  sig="$(rpmkeys --checksig --verbose "$srpm")" || die "Source RPM signature check failed"
-  grep -Eiq 'signature.*: OK' <<<"$sig" || die "Source RPM lacks a trusted signature"
-  rpm -i --define "_topdir $top" "$srpm"
-  rpmbuild -bp --nodeps --define "_topdir $top" "$top/SPECS/strongswan.spec"
-  source_dir="$(find "$top/BUILD" -type d -path '*/src/libcharon' -print -quit)"
-  [[ -n "$source_dir" ]] || die "Patched strongSwan source was not prepared"
-  source_dir="${source_dir%/src/libcharon}"
+  if [[ "$ID" == rocky ]]; then
+    source_dir="$(bash "$ROOT/scripts/fetch-rpm-strongswan.sh")"
+  else
+    expected="$(rpm -q --qf '%{SOURCERPM}' strongswan)"
+    [[ "$expected" == strongswan-*.src.rpm ]] || die "Cannot determine matching strongSwan SRPM"
+    local top="${ROOT}/build/fedora-strongswan"
+    rm -rf "$top"
+    mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+    (cd "$top" && dnf download --source "$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}' strongswan)")
+    srpm="$top/$expected"
+    [[ -f "$srpm" ]] || die "Exact installed strongSwan source RPM unavailable"
+    local sig
+    sig="$(rpmkeys --checksig --verbose "$srpm")" || die "Source RPM signature check failed"
+    grep -Eiq 'signature.*: OK' <<<"$sig" || die "Source RPM lacks a trusted signature"
+    rpm -i --define "_topdir $top" "$srpm"
+    rpmbuild -bp --nodeps --define "_topdir $top" "$top/SPECS/strongswan.spec"
+    source_dir="$(find "$top/BUILD" -type d -path '*/src/libcharon' -print -quit)"
+    [[ -n "$source_dir" ]] || die "Patched strongSwan source was not prepared"
+    source_dir="${source_dir%/src/libcharon}"
+  fi
+  local libs='-L/usr/lib64/strongswan -l:libcharon.so.0 -l:libstrongswan.so.0'
+  if [[ "$ID" == rocky ]]; then
+    libs='-L/usr/lib64/strongswan -Wl,-rpath,/usr/lib64/strongswan -l:libcharon.so.0 -l:libstrongswan.so.0'
+  fi
   make -C "${ROOT}/native/fvl-forticlient-vid" clean
   make -C "${ROOT}/native/fvl-forticlient-vid" SS_SRC="$source_dir" \
     STRONGSWAN_VERSION="$(rpm -q --qf '%{VERSION}' strongswan)" \
     IPSEC_LIBDIR=/usr/lib64/strongswan \
-    LIBS='-L/usr/lib64/strongswan -l:libcharon.so.0 -l:libstrongswan.so.0'
+    LIBS="$libs"
   install -d "${STAGING}/usr/lib64/strongswan/plugins" "${STAGING}/usr/libexec/open40vpn/plugins"
   install -m 0644 "$built" "${STAGING}/usr/lib64/strongswan/plugins/$soname"
   install -m 0644 "$built" "${STAGING}/usr/libexec/open40vpn/plugins/$soname"
@@ -107,9 +115,17 @@ build_package_forticlient_vid() {
 }
 
 . /etc/os-release
-[[ "${ID:-}-${VERSION_ID:-}" == fedora-44 ]] || die "RPM build targets Fedora 44 only"
+case "${ID:-}-${VERSION_ID:-}" in
+  fedora-44)
+    SYSTEM_PYTHON=/usr/bin/python3
+    ;;
+  rocky-9|rocky-9.*|rocky-10|rocky-10.*)
+    SYSTEM_PYTHON=/usr/bin/python3.12
+    ROCKY_MAJOR="${VERSION_ID%%.*}"
+    ;;
+  *) die "RPM build targets Fedora 44 or Rocky Linux 9/10 only" ;;
+esac
 [[ "$(uname -m)" == x86_64 && "$EUID" -ne 0 ]] || die "Build as a non-root x86_64 user"
-SYSTEM_PYTHON=/usr/bin/python3
 PYTHON_MINOR="$("$SYSTEM_PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 VERSION="$("$SYSTEM_PYTHON" -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' "$ROOT/pyproject.toml")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Unexpected project version"
@@ -235,11 +251,21 @@ find "$STAGING" -type f -exec chmod u+rw,go+r,go-w,u-s,g-s {} +
 # The packaged updater currently supports Debian only; Fedora updates are manual.
 top="$ROOT/build/rpmbuild"
 mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-rpmbuild -bb "$ROOT/packaging/rpm/open40vpn.spec" \
-  --define "_topdir $top" --define "app_version $VERSION" \
-  --define "payload_dir $STAGING" --define "ss_evr $STRONGSWAN_EVR" \
-  --define "python_minor $PYTHON_MINOR"
-out="$top/RPMS/x86_64/open40vpn-$VERSION-1.fc44.x86_64.rpm"
+if [[ "$ID" == rocky ]]; then
+  # Keep experimental artifacts distinguishable from a stable release.
+  tar -C "$STAGING" -czf "$top/SOURCES/open40vpn-stage.tar.gz" usr
+  rpmbuild -bb "$ROOT/packaging/rpm/open40vpn-rocky.spec" \
+    --define "_topdir $top" --define "app_version $VERSION" \
+    --define "rocky_major $ROCKY_MAJOR" --define "strongswan_evr $(rpm -q --qf '%{EVR}' strongswan)"
+  out="$top/RPMS/x86_64/open40vpn-$VERSION-0.1.rpmtest.el$ROCKY_MAJOR.x86_64.rpm"
+else
+  rpmbuild -bb "$ROOT/packaging/rpm/open40vpn.spec" \
+    --define "_topdir $top" --define "app_version $VERSION" \
+    --define "payload_dir $STAGING" --define "ss_evr $STRONGSWAN_EVR" \
+    --define "python_minor $PYTHON_MINOR"
+  out="$top/RPMS/x86_64/open40vpn-$VERSION-1.fc44.x86_64.rpm"
+fi
+[[ "$(rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}' strongswan)" == "$STRONGSWAN_EVR" ]] || die "strongSwan changed during build"
 [[ -f "$out" ]] || die "Expected RPM not produced"
 install -m 0644 "$out" "$DIST/"
 rpm -qpl "$out"
