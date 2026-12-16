@@ -5,9 +5,15 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+
+from open40vpn.helper.handshake import HelperHelloResult, parse_helper_hello_output
+from open40vpn.helper.protocol import INSTALLED_HELPER_PATH, PACKAGE_OPENFORTIVPN_PATH
+from open40vpn.vpn.capabilities import query_openfortivpn_version
+from open40vpn.vpn.ipsec.detect import discover_ipsec_backend
 
 ReadText = Callable[[str], str]
 
@@ -35,17 +41,25 @@ def architecture() -> str:
     return platform.machine() or "unknown"
 
 
-def query_dpkg_version(package: str) -> str:
-    """Return an installed Debian package version without running VPN binaries."""
-    if not package or any(ch in package for ch in " \t\n/;|&"):
-        return ""
+def package_format() -> str:
+    """Identify the package database used by the host distribution."""
+    try:
+        release = platform.freedesktop_os_release()
+    except OSError:
+        return "deb"
+    ids = {release.get("ID", ""), *release.get("ID_LIKE", "").split()}
+    return "rpm" if ids & {"fedora", "rhel", "rocky", "almalinux", "centos"} else "deb"
+
+
+def _local_read(argv: list[str], *, timeout: int = 2) -> str:
+    """Read a local command's stdout only on success; never use a shell."""
     try:
         completed = subprocess.run(  # noqa: S603 — argv list, shell False
-            ["dpkg-query", "-W", "-f=${Version}", package],
+            argv,
             check=False,
             capture_output=True,
             text=True,
-            timeout=2,
+            timeout=timeout,
             shell=False,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -55,33 +69,74 @@ def query_dpkg_version(package: str) -> str:
     return (completed.stdout or "").strip()
 
 
+def query_dpkg_version(package: str) -> str:
+    """Return an installed Debian package version without running VPN binaries."""
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+:_-]*", package):
+        return ""
+    return _local_read(["dpkg-query", "-W", "-f=${Version}", package])
+
+
+def _rpm_version(option: str, target: str) -> str:
+    version = _local_read(["rpm", option, "--qf", "%{VERSION}-%{RELEASE}\n", "--", target])
+    # A query matching several packages is ambiguous, not a valid version.
+    return version if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+:_~^-]*", version) else ""
+
+
+def query_rpm_version(package: str) -> str:
+    """Return the installed RPM version-release, never a repository candidate."""
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*", package):
+        return ""
+    return _rpm_version("-q", package)
+
+
+def query_package_version(package: str) -> str:
+    """Look up a package in the host's native package database."""
+    return query_rpm_version(package) if package_format() == "rpm" else query_dpkg_version(package)
+
+
+def installed_strongswan_version() -> str:
+    return query_package_version("strongswan")
+
+
+def installed_swanctl_version() -> str:
+    """On Fedora the swanctl executable belongs to the strongSwan RPM."""
+    if package_format() != "rpm":
+        return query_dpkg_version("strongswan-swanctl")
+    path = discover_ipsec_backend().swanctl_path
+    if not path:
+        return ""
+    # Fedora's merged /usr/sbin may be a symlink to /usr/bin.
+    return _rpm_version("-qf", path) or _rpm_version("-qf", os.path.realpath(path))
+
+
+def installed_helper_hello() -> HelperHelloResult:
+    """Read the installed helper's actual hello, unprivileged and without pkexec."""
+    path = Path(INSTALLED_HELPER_PATH)
+    if not path.is_file() or not os.access(path, os.X_OK):
+        return parse_helper_hello_output()
+    output = _local_read([INSTALLED_HELPER_PATH, "--version"], timeout=3)
+    return parse_helper_hello_output(stdout=output)
+
+
 def ssl_backend_label(*, version: str | None = None) -> str:
     """Return a short SSL backend line for About and diagnostics."""
-    detected = (version or packaged_openfortivpn_version() or "").strip()
-    if detected:
+    detected = (packaged_openfortivpn_version() if version is None else version).strip()
+    if detected and detected != "not detected":
         return f"SSL backend: openfortivpn {detected}"
     return "SSL backend: openfortivpn (not detected)"
 
 
 def packaged_openfortivpn_version() -> str:
-    """Return the known packaged openfortivpn version when the binary is present.
-
-    Does not execute the binary.
-    """
-    from open40vpn.helper.protocol import PACKAGE_OPENFORTIVPN_PATH
-
-    try:
-        if Path(PACKAGE_OPENFORTIVPN_PATH).is_file():
-            return "1.24.1"
-    except OSError:
+    """Read the bundled executable's actual version without starting a tunnel."""
+    if not Path(PACKAGE_OPENFORTIVPN_PATH).is_file():
         return ""
-    return ""
+    return query_openfortivpn_version(PACKAGE_OPENFORTIVPN_PATH) or ""
 
 
 def ipsec_backend_label(*, version: str | None = None) -> str:
-    """Return a short IPsec backend line. Uses dpkg, not swanctl --version."""
-    detected = (version or query_dpkg_version("strongswan") or "").strip()
-    if detected:
+    """Return a short IPsec backend line from the native package database."""
+    detected = (installed_strongswan_version() if version is None else version).strip()
+    if detected and detected != "not detected":
         return f"IPsec backend: strongSwan {detected}"
     return "IPsec backend: strongSwan (not detected)"
 

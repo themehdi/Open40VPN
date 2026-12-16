@@ -20,7 +20,8 @@ from open40vpn.diagnostics.platform_info import (
     architecture,
     desktop_session_type,
     kernel_release,
-    query_dpkg_version,
+    package_format,
+    query_package_version,
     read_os_pretty_name,
 )
 from open40vpn.diagnostics.report import format_diagnostic_report
@@ -31,16 +32,18 @@ from open40vpn.helper.protocol import (
     HELPER_VERSION,
     INSTALLED_HELPER_PATH,
     PACKAGE_OPENFORTIVPN_PATH,
+    PROTOCOL_VERSION,
 )
 from open40vpn.metadata import INSTALLED_LAUNCHER_PATH
 from open40vpn.profiles.model import ConnectionProfile
+from open40vpn.updates.components import collect_component_versions
 from open40vpn.vpn.log_buffer import LogBuffer
 from open40vpn.vpn.models import VpnSnapshot, state_label
 
 
 def installed_package_version() -> str:
-    """Return the dpkg version when this application is installed."""
-    return query_dpkg_version("open40vpn")
+    """Return the native package version when this application is installed."""
+    return query_package_version("open40vpn")
 
 
 def python_runtime_summary() -> str:
@@ -64,25 +67,37 @@ def format_environment_section(
     strongswan_version: str = "",
 ) -> str:
     leftover = inspect_owned_ipsec_state()
-    package = installed_package_version() or "not installed as a .deb (or dpkg unavailable)"
-    strongswan = strongswan_version or query_dpkg_version("strongswan") or "—"
-    swanctl = query_dpkg_version("strongswan-swanctl") or "—"
+    components = collect_component_versions(helper_detected=helper_detected)
+    package = installed_package_version() or "not detected"
+    native = "RPM" if package_format() == "rpm" else "Debian"
+    strongswan = strongswan_version or components.strongswan
+    swanctl = components.swanctl
+    ssl_version = openfortivpn_version or components.openfortivpn
+    detected_protocol = (
+        str(components.protocol_detected)
+        if components.protocol_detected is not None
+        else "not detected"
+    )
     lines = [
         "Environment:",
         f"Application: {__version__}",
-        f"Package: {package}",
+        f"Package: {native} {package}",
         f"OS: {read_os_pretty_name()}",
         f"Kernel: {kernel_release()}",
         f"Architecture: {architecture()}",
         f"Session: {desktop_session_type()}",
         f"Desktop: {sanitize_diagnostic_text(os.environ.get('XDG_CURRENT_DESKTOP', '') or '—')}",
         f"Python: {python_runtime_summary()}",
-        f"Helper protocol expected: {HELPER_VERSION}",
-        f"Helper protocol detected: {sanitize_diagnostic_text(helper_detected or '—')}",
+        f"Qt: {components.qt}",
+        f"PySide: {components.pyside}",
+        f"Helper version expected: {HELPER_VERSION}",
+        f"Helper version detected: {sanitize_diagnostic_text(components.helper_detected)}",
+        f"Helper wire protocol expected: {PROTOCOL_VERSION}",
+        f"Helper wire protocol detected: {detected_protocol}",
         f"Helper path: {sanitize_diagnostic_text(helper_path or INSTALLED_HELPER_PATH)}",
         f"Launcher: {INSTALLED_LAUNCHER_PATH}",
         f"Packaged openfortivpn path: {PACKAGE_OPENFORTIVPN_PATH}",
-        f"openfortivpn: {sanitize_diagnostic_text(openfortivpn_version or '—')}",
+        f"openfortivpn: {sanitize_diagnostic_text(ssl_version)}",
         f"strongSwan: {sanitize_diagnostic_text(strongswan)}",
         f"swanctl package: {sanitize_diagnostic_text(swanctl)}",
         (
@@ -96,7 +111,7 @@ def format_environment_section(
         f"Unrelated charon running: {leftover.other_charon_running}",
         *_safe_ike_port_lines(),
     ]
-    return sanitize_diagnostic_text("\n".join(lines))
+    return sanitize_diagnostic_text("\n".join(lines), limit=16000)
 
 
 def format_connection_section(

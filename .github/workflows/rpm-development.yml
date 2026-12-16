@@ -1,0 +1,56 @@
+name: Fedora RPM development
+on:
+  push:
+    branches: [feature/rpm-fedora]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fedora44:
+    if: github.ref == 'refs/heads/feature/rpm-fedora'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build in Fedora 44 and smoke test
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            fedora:44 bash -euxo pipefail -c '
+              dnf -y install rpm-build rpmdevtools redhat-rpm-config dnf5-plugins patch git \
+                ca-certificates curl gcc make binutils autoconf automake pkgconf-pkg-config openssl-devel \
+                python3 python3-pip python-pip-wheel strongswan polkit ppp iproute xdg-utils \
+                systemd-resolved glib2 libgcc libstdc++ dbus-libs fontconfig libxkbcommon libxkbcommon-x11 \
+                libxcb xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+                libX11 libX11-xcb libXext libXrender libXcomposite libXdamage libXfixes libXrandr libXScrnSaver libXtst libxshmfence libxkbfile \
+                libglvnd-egl libglvnd-glx mesa-libgbm libdrm alsa-lib at-spi2-core cups-libs nspr nss pango pulseaudio-libs gnome-keyring
+              getent group "$BUILD_GID" >/dev/null || groupadd -g "$BUILD_GID" builder
+              useradd -m -u "$BUILD_UID" -g "$BUILD_GID" -s /bin/bash builder
+              runuser -u builder -- bash -euxo pipefail -c '"'"'
+                python3 -m venv /home/builder/test-venv
+                /home/builder/test-venv/bin/pip install -e ".[dev]"
+                QT_QPA_PLATFORM=offscreen /home/builder/test-venv/bin/python -m pytest tests/test_vpn_detect.py tests/test_ipsec_config.py tests/test_rpm_detection.py tests/test_about.py tests/test_install_source.py tests/test_diagnostic_checks.py tests/test_diagnostic_report.py tests/test_diagnostic_export.py
+                bash scripts/build-rpm.sh
+              '"'"'
+              rpmfile="$(find dist -maxdepth 1 -name "*.rpm" -print -quit)"
+              test -s "$rpmfile"
+              rpm -qp --queryformat "%{NAME} %{ARCH}\n" "$rpmfile" | grep -Fx "open40vpn x86_64"
+              rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+              rpm -qp --recommends "$rpmfile" | grep -F "gnome-shell-extension-appindicator if gnome-shell"
+              dnf -y install "./$rpmfile"
+              runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
+              runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
+              rpm -e open40vpn
+              test ! -e /usr/bin/open40vpn
+              rpm -q strongswan
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-44-rpm-development
+          path: |
+            dist/*.rpm
+            dist/*.sha256
+          if-no-files-found: error

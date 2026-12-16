@@ -174,7 +174,7 @@ def test_helper_installed_compatible() -> None:
     assert check.status is CheckStatus.PASS
     assert "compatible" in check.summary.lower()
     assert HELPER_VERSION in check.detail
-    assert "Expected protocol:" in check.detail
+    assert "Expected helper version:" in check.detail
     assert "capabilities:" in check.detail
     assert "ipsec_ikev2_eap" in (check.detail or "")
     assert "effective path: /tmp/vpn-helper" in check.detail
@@ -198,8 +198,8 @@ def test_helper_protocol_mismatch_reports_path_and_versions() -> None:
     assert check.status is CheckStatus.FAIL
     assert "0.7.0" in check.summary
     assert "0.8.0" in check.summary
-    assert "Expected protocol: 0.8.0" in (check.detail or "")
-    assert "detected protocol: 0.7.0" in (check.detail or "")
+    assert "Expected helper version: 0.8.0" in (check.detail or "")
+    assert "detected helper version: 0.7.0" in (check.detail or "")
     assert "effective path: /usr/libexec/open40vpn/vpn-helper" in (check.detail or "")
 
 
@@ -236,7 +236,7 @@ def test_helper_missing() -> None:
     )
     assert check.status is CheckStatus.FAIL
     assert "not installed" in check.summary.lower()
-    assert "Expected protocol:" in (check.detail or "")
+    assert "Expected helper version:" in (check.detail or "")
     assert "effective path: /missing/vpn-helper" in (check.detail or "")
 
 
