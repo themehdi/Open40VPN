@@ -5,7 +5,7 @@
 %global __os_install_post %{nil}
 Name: open40vpn
 Version: %{app_version}
-Release: 0.1.rpmtest%{?dist}
+Release: 0.2.rpmtest%{?dist}
 Summary: Experimental Fedora desktop VPN client (branch build)
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
@@ -21,6 +21,8 @@ Requires: libxcb, xcb-util-cursor, xcb-util-image, xcb-util-keysyms, xcb-util-re
 Requires: libX11, libX11-xcb, libXext, libXrender, libXcomposite, libXdamage, libXfixes, libXrandr, libXScrnSaver, libXtst, libxshmfence, libxkbfile
 Requires: libglvnd-egl, libglvnd-glx, mesa-libgbm, libdrm, alsa-lib, at-spi2-core, cups-libs, nspr, nss, pango, pulseaudio-libs
 Requires: gnome-keyring
+# GNOME does not expose a system tray by default. Install tray support on GNOME only.
+Recommends: (gnome-shell-extension-appindicator if gnome-shell)
 
 %description
 Development-only Fedora 44 RPM of Open40VPN. Not an official Fortinet client.
