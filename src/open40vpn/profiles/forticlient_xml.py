@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Import non-secret IKEv2 SAML settings from FortiClient XML exports."""
+"""Import IKEv2 SAML settings and optional Open40VPN PSK envelopes."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from open40vpn.profiles.transfer import (
     ProfileTransferError,
     parse_exported_profile,
 )
+from open40vpn.profiles.xml_psk import PREFIX
 
 MAX_XML_BYTES = 8 * 1024 * 1024
 MAX_PROFILES = 200
@@ -124,7 +125,13 @@ def _parse_connection(node: ET.Element) -> dict[str, object]:
 
 
 def load_forticlient_xml(path: Path) -> list[dict[str, object]]:
-    """Read a bounded UTF-8/UTF-16 XML file; validate every profile before returning."""
+    """Read only non-secret settings; keep the legacy public API secret-free."""
+    documents, _ = load_xml_import(path)
+    return documents
+
+
+def read_xml_tree(path: Path) -> tuple[ET.Element, list[ET.Element]]:
+    """Read a bounded XML and identify its IPsec connections without decoding secrets."""
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_XML_BYTES + 1)
@@ -152,11 +159,28 @@ def load_forticlient_xml(path: Path) -> list[dict[str, object]]:
         raise ProfileTransferError("Not a supported FortiClient configuration.")
     if not nodes or len(nodes) > MAX_PROFILES:
         raise ProfileTransferError("Expected between 1 and 200 IPsec connections.")
+    return root, nodes
+
+
+def load_xml_import(path: Path) -> tuple[list[dict[str, object]], list[str | None]]:
+    """Return validated profiles and separate Open40VPN ciphertext fields."""
+    _, nodes = read_xml_tree(path)
     documents = []
+    encrypted_psks: list[str | None] = []
     for index, node in enumerate(nodes, 1):
         try:
             documents.append(_parse_connection(node))
+            # Fortinet and plaintext PSKs remain ignored. Only our tagged format is accepted.
+            fields = node.findall("ike_settings/auth_data/preshared_key")
+            candidates = [
+                (field.text or "").strip()
+                for field in fields
+                if (field.text or "").strip().startswith(PREFIX)
+            ]
+            if candidates and (len(fields) != 1 or len(fields[0]) or fields[0].attrib):
+                raise ProfileTransferError("Invalid or duplicate encrypted PSK field.")
+            encrypted_psks.append(candidates[0] if candidates else None)
         except ProfileTransferError as exc:
             # Never echo raw XML values or credentials in diagnostics.
             raise ProfileTransferError(f"IPsec connection {index}: {exc}") from exc
-    return documents
+    return documents, encrypted_psks
