@@ -59,6 +59,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | Debian 13 amd64 | Release packages built and tested by GitHub Actions; live VPN validation ongoing |
 | Ubuntu 26.04 LTS amd64 | Experimental package and source builds; not live validated |
 | Fedora 44 x86_64 | Native RPM; desktop XML import, IPsec and GNOME tray tested |
+| Rocky Linux 9/10 x86_64 | Experimental RPM branch — desktop validation pending |
 | Other Linux distributions | Not supported yet |
 | SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
 | XML import and connection automation | Experimental |
@@ -187,6 +188,13 @@ Review [uninstall.sh](uninstall.sh) before running downloaded code with sudo acc
 The uninstaller removes only Open40VPN (via dpkg on Ubuntu/Debian and RPM on Fedora), including its packaged helper, launcher, native plugin and any package-owned AppArmor snippet. It removes the current user's Open40VPN autostart entry, but preserves VPN profiles, settings, saved credentials and exported backups. It refuses to proceed if Open40VPN is running or private VPN recovery state remains. A development helper installation must be handled separately.
 
 Shared dependencies (strongSwan, systemd-resolved, Python and system libraries) are retained. The uninstaller does not change DNS, re-enable disabled VPN services or run APT autoremove. For a fully clean dependency and initial resolver test, use a fresh VM or snapshot.
+
+## Experimental Rocky Linux builds
+
+Rocky Linux 9 and 10 support is under development. These RPMs are test
+artifacts, not part of the v2.6.0 stable release. See the
+[Rocky RPM instructions](packaging/rpm/ROCKY.md) for prerequisites,
+source builds, installation and safe removal.
 
 ## Build from source
 

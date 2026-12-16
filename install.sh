@@ -10,22 +10,24 @@ ALLOW_DISABLE=0
 DEB=""
 RPM=""
 EXPERIMENTAL=0
+ENABLE_ROCKY_REPOS=0
 ENABLE_RESOLVED=0
 REVISION=""
 die() { printf "Error: %s\n" "$*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 Usage: bash open40vpn-install.sh [--source | --deb PATH | --rpm PATH] [--experimental]
-       [--disable-idle-strongswan] [--enable-resolved]
-Build locally on Ubuntu 24.04, Debian 13 and Fedora 44 x86_64; Ubuntu 26.04 is experimental.
+       [--disable-idle-strongswan] [--enable-resolved] [--enable-rocky-repos]
+Build locally on Ubuntu 24.04, Debian 13 and Fedora 44 x86_64; Ubuntu 26.04 and Rocky Linux 9/10 are experimental.
 --source                    Build for the detected distribution (default).
 --revision SHA              Build an exact Git commit instead of main.
 --deb PATH                  Use a trusted matching Ubuntu 24.04 package only.
---rpm PATH                  Use a trusted matching Fedora 44 RPM instead of building.
---experimental              Allow unvalidated Ubuntu 26.04 builds.
+--rpm PATH                  Use a trusted matching Fedora/Rocky RPM instead of building.
+--experimental              Allow experimental Ubuntu 26.04 or Rocky 9/10 builds.
+--enable-rocky-repos        Explicitly enable CRB and install EPEL for Rocky Linux.
 --enable-resolved           Consent to installing systemd-resolved if missing.
 --disable-idle-strongswan   Consent to disable an empty, idle system daemon.
-These DNS/service flags apply only to Debian-based targets. Fedora leaves system services unchanged.
+These DNS/service flags apply only to Debian-based targets. Fedora/Rocky leave system services unchanged.
 EOF
 }
 while (($#)); do
@@ -33,6 +35,7 @@ while (($#)); do
     --source) DEB=""; RPM=""; shift ;;
     --revision) (($# >= 2)) || die "Missing revision"; REVISION="$2"; shift 2 ;;
     --experimental) EXPERIMENTAL=1; shift ;;
+    --enable-rocky-repos) ENABLE_ROCKY_REPOS=1; shift ;;
     --enable-resolved) ENABLE_RESOLVED=1; shift ;;
     --deb) (($# >= 2)) || die "Missing package path"; DEB="$(realpath "$2")"; shift 2 ;;
     --rpm) (($# >= 2)) || die "Missing package path"; RPM="$(realpath "$2")"; shift 2 ;;
@@ -57,14 +60,25 @@ case "$TARGET" in
     [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
     echo "WARNING: $TARGET is experimental; clean installer and broader VPN validation are pending."
     ;;
-  fedora-44) [[ -z $DEB ]] || die "Use --rpm for Fedora 44." ;;
-  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, and experimental Ubuntu 26.04." ;;
+  fedora-44)
+    [[ -z $DEB ]] || die "Use --rpm for Fedora 44."
+    RPM_RELEASE=1.fc44
+    SYSTEM_PYTHON=/usr/bin/python3
+    ;;
+  rocky-9|rocky-9.*|rocky-10|rocky-10.*)
+    ((EXPERIMENTAL)) || die "Experimental target $TARGET: rerun with --experimental."
+    [[ -z $DEB ]] || die "Use --rpm for Rocky Linux."
+    RPM_RELEASE="0.1.rpmtest.el${VERSION_ID%%.*}"
+    SYSTEM_PYTHON=/usr/bin/python3.12
+    ;;
+
+  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, and experimental Ubuntu 26.04/Rocky 9/10." ;;
 esac
 echo "Detected target: $TARGET"
-if [[ $TARGET == fedora-44 ]]; then
+if [[ -n ${RPM_RELEASE:-} ]]; then
   [[ $(uname -m) == x86_64 ]] || die "x86_64 is required."
 else
-  [[ -z $RPM ]] || die "--rpm requires Fedora 44."
+  [[ -z $RPM ]] || die "--rpm requires Fedora 44 or Rocky Linux 9/10."
   [[ $(dpkg --print-architecture) == amd64 ]] || die "amd64 is required."
 fi
 command -v sudo >/dev/null || die "sudo is required."
@@ -97,8 +111,8 @@ checkout_source() {
   echo "Source revision: $(git rev-parse HEAD)"
 }
 
-if [[ $TARGET == fedora-44 ]]; then
-  # Fedora never changes system resolver configuration or stops VPN daemons.
+if [[ -n ${RPM_RELEASE:-} ]]; then
+  # RPM installer never changes system resolver configuration or stops VPN daemons.
   pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
   if pids=$(sudo pgrep -A -f "$pattern"); then
     die "Open40VPN is running (PID(s): $(tr '\n' ' ' <<<"$pids")). Disconnect and quit it on every desktop before installing."
@@ -131,23 +145,40 @@ if [[ $TARGET == fedora-44 ]]; then
   elif rpm -q strongswan >/dev/null 2>&1; then
     die "Cannot check existing IKE sockets; install iproute first."
   fi
+  rocky_repos() {
+    local repos
+    repos="$(dnf -q repolist --enabled)"
+    if ! grep -Eq '^crb[[:space:]]' <<<"$repos" ||
+       ! grep -Eq '^epel[[:space:]]' <<<"$repos"; then
+      ((ENABLE_ROCKY_REPOS)) ||
+        die "Rocky requires CRB and EPEL. Review and rerun with --enable-rocky-repos."
+      sudo dnf -y install dnf-plugins-core
+      sudo dnf config-manager --set-enabled crb
+      sudo dnf -y install epel-release
+    fi
+  }
   if [[ -z $RPM ]]; then
-    echo "[1/3] Installing Fedora build prerequisites"
+    echo "[1/3] Installing $TARGET build prerequisites"
+    if [[ $ID == rocky ]]; then rocky_repos; fi
     sudo dnf -y install ca-certificates git
     checkout_source
-    bash scripts/fedora-build-deps.sh
-    echo "[2/3] Building Fedora RPM against native strongSwan"
+    if [[ "$ID" == rocky ]]; then
+      bash scripts/rocky-build-deps.sh
+    else
+      bash scripts/fedora-build-deps.sh
+    fi
+    echo "[2/3] Building $TARGET RPM against native strongSwan"
     bash scripts/build-rpm.sh
-    version="$(python3 scripts/check-version-consistency.py | awk '$1=="application"{print $2}')"
-    RPM="$PWD/dist/open40vpn-$version-1.fc44.x86_64.rpm"
+    version="$("$SYSTEM_PYTHON" scripts/check-version-consistency.py | awk '$1=="application"{print $2}')"
+    RPM="$PWD/dist/open40vpn-$version-$RPM_RELEASE.x86_64.rpm"
   else
-    echo "Using trusted local Fedora RPM: $RPM"
+    echo "Using trusted local RPM: $RPM"
     version="$(rpm -qp --qf '%{VERSION}' "$RPM")"
   fi
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Invalid package version."
-  expected="open40vpn-$version-1.fc44.x86_64.rpm"
+  expected="open40vpn-$version-$RPM_RELEASE.x86_64.rpm"
   [[ "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$RPM")" == "$expected" ]] ||
-    die "Not a Fedora 44 x86_64 release RPM."
+    die "Not an Open40VPN RPM matching $TARGET and x86_64."
   if [[ -f "$RPM.sha256" ]]; then
     digest="$(sha256sum "$RPM" | cut -d ' ' -f1)"
     [[ "$digest" == "$(awk 'NR==1{print $1}' "$RPM.sha256")" ]] || die "RPM checksum mismatch."
@@ -158,7 +189,8 @@ if [[ $TARGET == fedora-44 ]]; then
     rpm -qpR "$RPM" | grep -Fx -e "strongswan = $ss_evr" -e "strongswan = ${ss_evr#0:}" >/dev/null ||
       die "RPM needs a different strongSwan version. Build locally with --source."
   fi
-  echo "[3/3] Installing Fedora RPM and runtime dependencies"
+  if [[ $ID == rocky ]]; then rocky_repos; fi
+  echo "[3/3] Installing $TARGET RPM and runtime dependencies"
   sudo dnf -y install "$RPM"
   rpm -q open40vpn
   /usr/libexec/open40vpn/vpn-helper --version

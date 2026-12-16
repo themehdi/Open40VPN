@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Test the actual installed Fedora RPM from its packaged, unprivileged Python."""
+"""Test the actual installed RPM from its packaged, unprivileged Python."""
 
 import os
+import platform
 import subprocess
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -37,7 +38,9 @@ def main() -> None:
     assert components.helper_detected == HELPER_VERSION, components
     assert components.protocol_detected == PROTOCOL_VERSION, components
     assert components.openfortivpn == "1.24.1", components
-    assert components.python.startswith("3.14."), components
+    distribution = platform.freedesktop_os_release()["ID"]
+    minor = {"fedora": "3.14.", "rocky": "3.12."}[distribution]
+    assert components.python.startswith(minor), components
     assert components.qt != "not detected" and components.pyside != "not detected", components
     app = QApplication([])
     page = AboutPage(install_info=info)
@@ -56,7 +59,7 @@ def main() -> None:
     assert "openfortivpn: 1.24.1" in report, report
     page.close()
     app.quit()
-    print("Installed Fedora RPM About and Diagnostics component detection passed.")
+    print("Installed RPM About and Diagnostics component detection passed.")
 
 
 if __name__ == "__main__":

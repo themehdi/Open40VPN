@@ -51,5 +51,5 @@ Limitations: RPM upgrades are manual through DNF or the source installer, not
 the GUI updater. Fedora desktop testing confirmed XML import, IPsec connectivity
 and GNOME tray behavior after enabling the extension. Broader live testing of
 SSL, split and full tunnel DNS restoration, reconnect and SELinux policies
-remains ongoing. Rocky/Alma/RHEL and openSUSE are not included in this release.
+remains ongoing. Rocky/Alma/RHEL and openSUSE are not included in this release. See [experimental Rocky builds](ROCKY.md).
 Build separately for each Fedora version and rebuild after strongSwan updates.

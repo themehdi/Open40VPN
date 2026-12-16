@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: bash open40vpn-uninstall.sh [--help]
 
-Uninstall the Open40VPN package on Ubuntu, Debian or Fedora 44.
+Uninstall the Open40VPN package on Ubuntu, Debian, Fedora 44 or Rocky Linux 9/10.
 Run as your ordinary desktop user with sudo access.
 Disconnect all Open40VPN tunnels and fully quit the GUI first.
 Preserves user profiles, settings, credentials and exported backups.
@@ -27,7 +27,7 @@ esac
 [[ $EUID -ne 0 ]] || die "Run as your ordinary desktop user, not root."
 . /etc/os-release
 case "${ID:-}-${VERSION_ID:-}" in
-  fedora-44) command -v rpm >/dev/null || die "rpm is required." ;;
+  fedora-44|rocky-9|rocky-9.*|rocky-10|rocky-10.*) command -v rpm >/dev/null || die "rpm is required." ;;
   ubuntu-*|debian-*) command -v dpkg >/dev/null || die "dpkg is required." ;;
   *) die "Unsupported distribution." ;;
 esac
@@ -58,7 +58,7 @@ if sudo test -d /usr/lib/open40vpn/dev-src ||
    sudo test -e /usr/libexec/open40vpn/vpn-helper.released; then
   die "Development helper artifacts detected. Review the development helper restoration procedure before removing the package."
 fi
-if [[ ${ID:-} == fedora ]]; then
+if [[ ${ID:-} == fedora || ${ID:-} == rocky ]]; then
   if rpm -q open40vpn >/dev/null 2>&1; then
     # Erase only the application; RPM checks reverse dependencies.
     sudo rpm -e open40vpn

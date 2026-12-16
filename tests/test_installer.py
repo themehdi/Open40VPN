@@ -39,7 +39,7 @@ def test_debian_does_not_require_experimental_opt_in() -> None:
 
 def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    fedora = script.split("# Fedora never changes", 1)[1].split("apt=(sudo apt-get", 1)[0]
+    fedora = script.split("# RPM installer never changes", 1)[1].split("apt=(sudo apt-get", 1)[0]
     assert "scripts/fedora-build-deps.sh" in fedora
     assert "scripts/build-rpm.sh" in fedora
     assert 'sudo dnf -y install "$RPM"' in fedora
@@ -49,3 +49,13 @@ def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
     assert fedora.index("UDP 500/4500 are occupied") < fedora.index("sudo dnf")
     assert "systemctl disable" not in fedora
     assert "--allowerasing" not in fedora
+
+
+def test_rocky_requires_explicit_experimental_and_repository_opt_in() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    assert "rocky-9|rocky-9.*|rocky-10|rocky-10.*)" in script
+    assert "scripts/rocky-build-deps.sh" in script
+    assert "((ENABLE_ROCKY_REPOS)) ||" in script
+    assert "0.1.rpmtest.el" in script
+    assert "sudo dnf config-manager --set-enabled crb" in script
+    assert "sudo dnf -y install epel-release" in script
