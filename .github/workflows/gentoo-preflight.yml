@@ -1,0 +1,28 @@
+name: Gentoo Portage preflight (experimental)
+
+on:
+  push:
+    branches: [gentoo-portage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Gentoo amd64 desktop systemd dependency and native ABI preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run against official Gentoo stage3 and Portage snapshot
+        run: |
+          set -euo pipefail
+          docker create -v /var/db/repos/gentoo --name open40vpn-portage gentoo/portage:latest /bin/true
+          trap 'docker rm -v open40vpn-portage' EXIT
+          docker run --rm --platform linux/amd64 --volumes-from open40vpn-portage \
+            -v "$PWD:/work" -w /work \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            gentoo/stage3:amd64-desktop-systemd bash scripts/test-gentoo-preflight.sh
