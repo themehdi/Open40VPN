@@ -4,7 +4,10 @@ Initial target: Gentoo amd64 with a glibc desktop systemd profile. OpenRC
 and musl are not supported yet. The preflight passed; the first full
 Portage package build and install/unmerge workflow is under validation.
 
-The CI workflow uses the official Gentoo desktop stage3 and Portage snapshot.
+The CI workflow downloads the official Gentoo desktop stage3 and Portage
+snapshot directly and verifies their signatures using pinned Gentoo signing
+keys before importing the disposable container. No Docker Hub account is
+required.
 It prepares strongSwan source using Portage's Manifest verification and
 distro patches, generates an isolated local overlay, and compiles the native
 compatibility plugin against the installed exact strongSwan version.

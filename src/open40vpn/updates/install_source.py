@@ -98,8 +98,10 @@ def detect_install_info(
         # A system interpreter alone does not mean a development checkout is packaged.
         location = Path(module_path or __file__).resolve()
         system_module = (
-            location.is_relative_to("/usr/lib") or location.is_relative_to("/usr/lib64")
-        ) and "site-packages" in location.parts and "open40vpn" in location.parts
+            (location.is_relative_to("/usr/lib") or location.is_relative_to("/usr/lib64"))
+            and "site-packages" in location.parts
+            and "open40vpn" in location.parts
+        )
         return InstallInfo(
             application=app,
             debian_version="",
