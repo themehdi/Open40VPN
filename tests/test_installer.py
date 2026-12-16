@@ -39,7 +39,7 @@ def test_debian_does_not_require_experimental_opt_in() -> None:
 
 def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
-    fedora = script.split("# RPM installer never changes", 1)[1].split("apt=(sudo apt-get", 1)[0]
+    fedora = script.split("# RPM and Gentoo installers never change", 1)[1].split("apt=(sudo apt-get", 1)[0]
     assert "scripts/fedora-build-deps.sh" in fedora
     assert "scripts/build-rpm.sh" in fedora
     assert 'sudo dnf -y install "$RPM"' in fedora
@@ -53,12 +53,12 @@ def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
     assert "--ignore-ancestors" in fedora
 
 
-def test_rocky_requires_explicit_experimental_and_repository_opt_in() -> None:
+def test_rocky_requires_explicit_repository_opt_in() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     assert "rocky-9|rocky-9.*|rocky-10|rocky-10.*)" in script
     assert "scripts/rocky-build-deps.sh" in script
     assert "((ENABLE_ROCKY_REPOS)) ||" in script
-    assert "0.2.rpmtest.el" in script
+    assert "1.el" in script
     assert "sudo dnf config-manager --set-enabled crb" in script
     assert "sudo dnf -y install epel-release" in script
 
@@ -69,3 +69,23 @@ def test_rocky_installer_prints_tray_setup_without_modifying_desktop() -> None:
     assert 'echo "  gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"' in script
     assert "sudo gnome-extensions" not in script
     assert "gsettings set" not in script
+
+
+def test_gentoo_native_installer_is_opt_in() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    gentoo = script.split("  gentoo-*)", 1)[1].split(";;", 1)[0]
+    assert "((EXPERIMENTAL))" in gentoo
+    assert "native Portage source build" in gentoo
+    native = ROOT / "scripts" / "install-gentoo.sh"
+    subprocess.run(["bash", "-n", str(native)], check=True)
+    text = native.read_text(encoding="utf-8")
+    assert "Existing strongSwan lacks USE" in text
+    assert "--autounmask=n" in text
+    assert "--noreplace" in text
+    assert "--exclude net-vpn/strongswan" in text
+    assert 'ebuild "$ebuild_path" clean unpack prepare' in text
+    assert "open40vpn-local" in text
+    assert "systemctl disable" not in text
+    uninstall = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
+    assert 'sudo emerge --ask=n --unmerge "=$installed::open40vpn-local"' in uninstall
+    assert "emerge --depclean" not in uninstall

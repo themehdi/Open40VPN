@@ -14,6 +14,7 @@ from open40vpn import __version__
 from open40vpn.diagnostics.platform_info import (
     package_format,
     query_dpkg_version,
+    query_portage_version,
     query_rpm_version,
 )
 from open40vpn.helper.protocol import HELPER_VERSION, PROTOCOL_VERSION
@@ -27,7 +28,7 @@ PACKAGED_VENV_PREFIX = "/usr/lib/open40vpn/"
 APT_UPGRADE_COMMANDS = "sudo apt update\nsudo apt install --only-upgrade open40vpn"
 NO_SELF_UPDATE_NOTE = "Updates require confirmation and administrator authorization."
 
-InstallMethod = Literal["apt", "deb", "rpm", "source"]
+InstallMethod = Literal["apt", "deb", "rpm", "portage", "source"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class InstallInfo:
     protocol: int = PROTOCOL_VERSION
     rpm_version: str = ""
     native_format: str = "deb"
+    portage_version: str = ""
 
     def method_label(self) -> str:
         if self.method == "apt":
@@ -51,11 +53,16 @@ class InstallInfo:
             return "Debian package"
         if self.method == "rpm":
             return "RPM package"
+        if self.method == "portage":
+            return "Portage package"
         return "source"
 
     def package_label(self) -> str:
         if self.native_format == "rpm" or self.method == "rpm":
             return f"RPM package: {self.rpm_version or 'not installed as an RPM package'}"
+        if self.native_format == "portage" or self.method == "portage":
+            version = self.portage_version or "not installed as a Portage package"
+            return f"Portage package: {version}"
         return f"Debian package: {self.debian_version or 'not installed as a Debian package'}"
 
 
@@ -64,6 +71,8 @@ def detect_install_info(
     application: str | None = None,
     debian_version: str | None = None,
     rpm_version: str | None = None,
+    portage_version: str | None = None,
+    module_path: str | None = None,
     apt_candidate: str | None = None,
     apt_source_present: bool | None = None,
     executable: str | None = None,
@@ -73,11 +82,35 @@ def detect_install_info(
     """Inspect local packaging without privilege or network."""
     app = application if application is not None else __version__
     native = package_format()
-    if rpm_version is not None:
+    if portage_version is not None:
+        native = "portage"
+    elif rpm_version is not None:
         native = "rpm"
     elif debian_version is not None:
         native = "deb"
     packaged = _looks_packaged(executable=executable, launcher_path=launcher_path)
+    if native == "portage":
+        version = (
+            portage_version
+            if portage_version is not None
+            else query_portage_version("net-vpn/open40vpn")
+        )
+        # A system interpreter alone does not mean a development checkout is packaged.
+        location = Path(module_path or __file__).resolve()
+        system_module = (
+            (location.is_relative_to("/usr/lib") or location.is_relative_to("/usr/lib64"))
+            and "site-packages" in location.parts
+            and "open40vpn" in location.parts
+        )
+        return InstallInfo(
+            application=app,
+            debian_version="",
+            apt_candidate="",
+            method="portage" if system_module and version else "source",
+            apt_source_present=False,
+            native_format="portage",
+            portage_version=version,
+        )
     if native == "rpm":
         version = rpm_version if rpm_version is not None else query_rpm_version(PACKAGE_NAME)
         return InstallInfo(
@@ -183,7 +216,7 @@ def format_update_status(result: UpdateCheckResult, info: InstallInfo) -> str:
         lines.append(f"Available: {result.latest}")
     else:
         lines.append("Unable to check for updates")
-    if info.debian_version or info.rpm_version:
+    if info.debian_version or info.rpm_version or info.portage_version:
         lines.append(info.package_label())
     if info.apt_candidate:
         lines.append(f"APT candidate: {info.apt_candidate}")
@@ -212,8 +245,13 @@ def format_update_instructions(result: UpdateCheckResult, info: InstallInfo) -> 
         )
     elif info.method == "rpm":
         parts.append(
-            "RPM upgrades are manual for now. Download a matching Fedora package, "
+            "RPM upgrades are manual for now. Download a matching Fedora or Rocky package, "
             "verify its checksum, disconnect and quit Open40VPN, then install it with DNF."
+        )
+    elif info.method == "portage":
+        parts.append(
+            "Gentoo upgrades are manual: use the matching Open40VPN Portage installer "
+            "after disconnecting and quitting. Do not install RPM or Debian packages."
         )
     else:
         parts.append(

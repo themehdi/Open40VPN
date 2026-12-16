@@ -536,6 +536,8 @@ def check_ipsec_backend(
                 hint=(
                     "Install the matching Fedora strongswan RPM."
                     if package_format() == "rpm"
+                    else "Install net-vpn/strongswan with EAP, OpenSSL and VICI support."
+                    if package_format() == "portage"
                     else "Install strongswan, strongswan-swanctl, "
                     "libcharon-extra-plugins, and libcharon-extauth-plugins."
                 ),

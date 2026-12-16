@@ -933,6 +933,7 @@ def test_plugin_paths_stay_isolated() -> None:
     assert PLUGINDIR_PATH in {
         Path("/usr/lib/ipsec/plugins") / PLUGIN_SONAME,
         Path("/usr/lib64/strongswan/plugins") / PLUGIN_SONAME,
+        Path("/usr/lib64/ipsec/plugins") / PLUGIN_SONAME,
     }
     assert APP_PLUGIN_PATH == Path("/usr/libexec/open40vpn/plugins") / PLUGIN_SONAME
     assert SYSTEM_PLUGIN_CONF in {

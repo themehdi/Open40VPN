@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 Usage: bash open40vpn-uninstall.sh [--help]
 
-Uninstall the Open40VPN package on Ubuntu, Debian, Fedora 44 or Rocky Linux 9/10.
+Uninstall the Open40VPN package on Ubuntu, Debian, Fedora 44, Rocky Linux 9/10 or Gentoo.
 Run as your ordinary desktop user with sudo access.
 Disconnect all Open40VPN tunnels and fully quit the GUI first.
 Preserves user profiles, settings, credentials and exported backups.
@@ -28,6 +28,7 @@ esac
 . /etc/os-release
 case "${ID:-}-${VERSION_ID:-}" in
   fedora-44|rocky-9|rocky-9.*|rocky-10|rocky-10.*) command -v rpm >/dev/null || die "rpm is required." ;;
+  gentoo-*) command -v emerge >/dev/null && command -v portageq >/dev/null || die "Portage is required." ;;
   ubuntu-*|debian-*) command -v dpkg >/dev/null || die "dpkg is required." ;;
   *) die "Unsupported distribution." ;;
 esac
@@ -71,6 +72,17 @@ if [[ ${ID:-} == fedora || ${ID:-} == rocky ]]; then
   if rpm -q open40vpn >/dev/null 2>&1; then
     # Erase only the application; RPM checks reverse dependencies.
     sudo rpm -e open40vpn
+  elif sudo test -e /usr/libexec/open40vpn/vpn-helper; then
+    die "A non-package helper remains; manual development cleanup is required."
+  else
+    echo "Open40VPN package is not installed."
+  fi
+elif [[ ${ID:-} == gentoo ]]; then
+  installed="$(portageq best_version / net-vpn/open40vpn)"
+  if [[ -n $installed ]]; then
+    [[ "$installed" =~ ^net-vpn/open40vpn-[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]] || die "Unexpected installed package."
+    [[ "$(cat "/var/db/pkg/$installed/repository")" == open40vpn-local ]] || die "Package is owned by another overlay; use its own removal procedure."
+    sudo emerge --ask=n --unmerge "=$installed::open40vpn-local"
   elif sudo test -e /usr/libexec/open40vpn/vpn-helper; then
     die "A non-package helper remains; manual development cleanup is required."
   else

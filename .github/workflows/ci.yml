@@ -30,7 +30,7 @@ jobs:
 
       - name: Installer syntax and help
         run: |
-          for script in install.sh uninstall.sh scripts/build-deb.sh scripts/build-fvl-forticlient-vid.sh scripts/fetch-distro-strongswan.sh; do
+          for script in install.sh uninstall.sh scripts/build-deb.sh scripts/build-fvl-forticlient-vid.sh scripts/fetch-distro-strongswan.sh scripts/install-gentoo.sh scripts/test-gentoo-package.sh scripts/test-gentoo-preflight.sh; do
             bash -n "$script"
           done
           bash install.sh --help

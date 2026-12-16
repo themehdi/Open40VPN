@@ -1,6 +1,6 @@
 # Fedora 44 RPM
 
-Open40VPN v2.6.0 supports Fedora 44 x86_64 with native RPM packaging.
+Open40VPN v2.7.0 supports Fedora 44 x86_64 with native RPM packaging.
 The release workflow builds the RPM alongside Ubuntu and Debian packages.
 It verifies the matching signed Fedora strongSwan SRPM, bundled Qt/Python
 environment, openfortivpn, native plugin, package installation, About and
@@ -20,8 +20,8 @@ Clone the repository. As an ordinary desktop user with sudo access:
 
     bash scripts/fedora-build-deps.sh
     bash scripts/build-rpm.sh
-    (cd dist && sha256sum -c open40vpn-2.6.0-1.fc44.x86_64.rpm.sha256)
-    bash install.sh --rpm dist/open40vpn-2.6.0-1.fc44.x86_64.rpm
+    (cd dist && sha256sum -c open40vpn-2.7.0-1.fc44.x86_64.rpm.sha256)
+    bash install.sh --rpm dist/open40vpn-2.7.0-1.fc44.x86_64.rpm
 
 For the exact generated filename, see the build output. Do not disable SELinux
 or stop existing system VPN daemons. Review any conflicts on UDP 500/4500.
@@ -51,5 +51,5 @@ Limitations: RPM upgrades are manual through DNF or the source installer, not
 the GUI updater. Fedora desktop testing confirmed XML import, IPsec connectivity
 and GNOME tray behavior after enabling the extension. Broader live testing of
 SSL, split and full tunnel DNS restoration, reconnect and SELinux policies
-remains ongoing. Rocky/Alma/RHEL and openSUSE are not included in this release. See [experimental Rocky builds](ROCKY.md).
+remains ongoing. Rocky Linux 9 and 10 use separate RPMs; see [Rocky RPM support](ROCKY.md). AlmaLinux, RHEL and openSUSE are not included.
 Build separately for each Fedora version and rebuild after strongSwan updates.

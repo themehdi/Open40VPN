@@ -1,10 +1,10 @@
-# Experimental Rocky Linux 9 and 10 x86_64 RPMs
+# Rocky Linux 9 and 10 x86_64 RPMs
 
 The Rocky RPM path is separate from published Fedora assets. Builds use
 Python 3.12, a private Qt environment, bundled openfortivpn and the exact
 installed EPEL strongSwan ABI. The source RPM signature must be trusted,
 and the plugin is built using the distro-patched source.
-No Rocky RPM is a stable release asset until desktop validation succeeds.
+v2.7.0 includes matching release RPMs for Rocky Linux 9 and 10. Rocky 9 is desktop-verified; Rocky 10 is CI-verified.
 
 ## Build on a test VM
 
@@ -12,17 +12,17 @@ A Rocky Linux graphical desktop is required for live GUI and VPN tests.
 Open40VPN needs CRB and EPEL repositories; explicitly enable them after
 reviewing your distribution and organizational policy.
 
-As an ordinary user with sudo access, from a checkout of this experimental branch:
+As an ordinary user with sudo access, from a checkout of the release source:
 
     bash scripts/rocky-enable-repos.sh
     bash scripts/rocky-build-deps.sh
     bash scripts/build-rpm.sh
 
 CI tests Rocky 9 and 10 separately. Download the RPM and its checksum for
-your exact major release from the CI run artifacts. Verify the checksum,
+your exact major release from the v2.7.0 release assets. Verify the checksum,
 then disconnect and fully exit Open40VPN before running:
 
-    bash install.sh --experimental --enable-rocky-repos --rpm /path/to/open40vpn-2.6.0-0.2.rpmtest.el9.x86_64.rpm
+    bash install.sh --enable-rocky-repos --rpm /path/to/open40vpn-2.7.0-1.el9.x86_64.rpm
 
 The corresponding Rocky 10 filename uses .el10. The installer will not
 stop system VPN daemons or modify resolver configuration. It refuses
@@ -32,7 +32,7 @@ is working and systemd-resolved is active before live VPN testing.
 
 For a one-command source build from the approved repository revision, use
 the standalone installer with --revision for that exact commit and the
---experimental and --enable-rocky-repos flags. This installs prerequisites
+--enable-rocky-repos flag. This installs prerequisites
 and compiles against the installed native libraries.
 
 GNOME tray support requires the AppIndicator extension to be installed and
@@ -50,7 +50,7 @@ Restart Open40VPN and select **Settings → Close button behavior → Minimize
 to system tray**. The installer prints this guidance; it does not change
 user GNOME extension settings or enable globally disabled extensions.
 The desktop tray and close-button behavior have been validated on a
-Rocky 9.9 VM. Rocky 10 still requires a live desktop test.
+Rocky 9.9 VM. Rocky 10 is verified through CI; a live desktop test remains outstanding.
 
 For removal after disconnecting and quitting:
 
@@ -62,4 +62,4 @@ GUI update installation remains manual on RPM distros.
 
 Validate XML import, IKEv2 SAML and IPsec connectivity, SSL VPN, reconnect,
 split DNS, route restoration, tray behavior, and SELinux audit messages
-on a Rocky Workstation before requesting a stable release.
+on your Rocky Workstation, especially when using a different gateway configuration.

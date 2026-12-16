@@ -1,6 +1,6 @@
 # Open40VPN
 
-**Release: v2.6.0 — [download packages](https://github.com/themehdi/Open40VPN/releases/tag/v2.6.0).**
+**Release: v2.7.0 — [download packages](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.0).**
 
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
@@ -59,7 +59,9 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | Debian 13 amd64 | Release packages built and tested by GitHub Actions; live VPN validation ongoing |
 | Ubuntu 26.04 LTS amd64 | Experimental package and source builds; not live validated |
 | Fedora 44 x86_64 | Native RPM; desktop XML import, IPsec and GNOME tray tested |
-| Rocky Linux 9/10 x86_64 | Experimental RPM branch — desktop validation pending |
+| Rocky Linux 9 x86_64 | Verified: native RPM, desktop IPsec, XML import and tray |
+| Rocky Linux 10 x86_64 | Verified: native RPM build, install, component diagnostics and removal in CI |
+| Gentoo amd64 glibc/systemd | Experimental native Portage source installation; live VPN testing pending |
 | Other Linux distributions | Not supported yet |
 | SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
 | XML import and connection automation | Experimental |
@@ -74,20 +76,20 @@ Compatibility depends on FortiOS, gateway configuration, identity provider polic
 
 ### One-command source installation
 
-**Recommended installation method — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13, Fedora 44 (x86_64).**
+**Recommended installation method — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13, Fedora 44, Rocky Linux 9/10, and experimental Gentoo (x86_64).**
 
 The source installer handles build and runtime dependencies, distribution-specific prerequisites, and VPN/DNS preflight checks automatically.
 
-Run the same command on any listed distribution from a regular desktop terminal with curl installed:
+Run this command on Ubuntu, Debian and Fedora from a regular desktop terminal with curl installed:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-resolved --disable-idle-strongswan
 ```
 
 Review [install.sh](install.sh) before executing downloaded code with sudo access.
-The installer automatically detects the distribution, selects native Python and matching strongSwan source, uses APT or DNF as appropriate, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
+The installer automatically detects the distribution, selects native Python and matching strongSwan source, uses APT, DNF or Portage as appropriate, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
 
-Ubuntu 24.04 and Debian 13 are target distributions; live VPN validation remains ongoing. Ubuntu 26.04 remains experimental and is the only target requiring `--experimental`. Do not reuse a package across distributions.
+Ubuntu 24.04 and Debian 13 are target distributions; live VPN validation remains ongoing. Ubuntu 26.04 and Gentoo remain experimental and require `--experimental`. Do not reuse a package across distributions.
 
 On Ubuntu/Debian, the flags authorize the experimental Ubuntu 26.04 target, installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
 
@@ -97,43 +99,57 @@ On Fedora 44 the same command installs build/runtime dependencies through DNF an
 curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh
 ```
 
+**Rocky Linux 9/10:** CRB and EPEL are required. Explicitly authorize enabling these repositories:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --enable-rocky-repos
+```
+
+**Gentoo (experimental):** Use an amd64 glibc systemd desktop profile with an up-to-date official Portage tree and sudo. Portage will show its dependency plans for confirmation. The flag authorizes creating a dedicated USE settings file; no existing strongSwan USE settings are changed automatically.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-gentoo-use
+```
+
+Optional embedded SAML requires `--gentoo-webengine` on a first installation; external browser is the default. See [Gentoo notes](packaging/gentoo/README.md) for constraints, upgrades and optional GNOME tray setup.
+
 Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
 
 To skip compilation with an existing trusted package matching your distribution, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 example).
-The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 example).
+The DEB and RPM packaged builds include Qt WebEngine for optional embedded SAML. Gentoo uses an optional Portage USE flag. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 ### Install the prebuilt `.deb` package
 
-Open40VPN v2.6.0 provides separate amd64 packages for Ubuntu 24.04 LTS, Debian 13, and Ubuntu 26.04 LTS. No local compilation is needed. Download the package for your exact distribution from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.6.0); do not install a package built for another distribution.
+Open40VPN v2.7.0 provides separate amd64 packages for Ubuntu 24.04 LTS, Debian 13, and Ubuntu 26.04 LTS. No local compilation is needed. Download the package for your exact distribution from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.0); do not install a package built for another distribution.
 
 Before installing or upgrading, disconnect and exit any VPN client. Do not remove shared strongSwan dependencies. If you already run a configured system VPN, review the [strongSwan and DNS prerequisites](#build-from-source) first or use the source installer for its preflight checks.
 
 #### Ubuntu 24.04 LTS
 
 ```bash
-wget -O open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb && \
-  wget -O open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb.sha256 && \
-  sha256sum -c open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb.sha256 && \
-  sudo apt-get --no-remove install ./open40vpn_2.6.0-1_ubuntu-24.04_amd64.deb
+wget -O open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb && \
+  wget -O open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.7.0-1_ubuntu-24.04_amd64.deb
 ```
 
 #### Debian 13 (Trixie)
 
 ```bash
-wget -O open40vpn_2.6.0-1_debian-13_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_debian-13_amd64.deb && \
-  wget -O open40vpn_2.6.0-1_debian-13_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_debian-13_amd64.deb.sha256 && \
-  sha256sum -c open40vpn_2.6.0-1_debian-13_amd64.deb.sha256 && \
-  sudo apt-get --no-remove install ./open40vpn_2.6.0-1_debian-13_amd64.deb
+wget -O open40vpn_2.7.0-1_debian-13_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_debian-13_amd64.deb && \
+  wget -O open40vpn_2.7.0-1_debian-13_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_debian-13_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.7.0-1_debian-13_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.7.0-1_debian-13_amd64.deb
 ```
 
 #### Ubuntu 26.04 LTS (experimental)
 
 ```bash
-wget -O open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb && \
-  wget -O open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb.sha256 && \
-  sha256sum -c open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb.sha256 && \
-  sudo apt-get --no-remove install ./open40vpn_2.6.0-1_ubuntu-26.04_amd64.deb
+wget -O open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb && \
+  wget -O open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb.sha256 https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb.sha256 && \
+  sha256sum -c open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb.sha256 && \
+  sudo apt-get --no-remove install ./open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb
 ```
 
 The checksum must pass before APT runs. Ubuntu 26.04 remains experimental pending live VPN validation. A successful package build is not a guarantee of compatibility with every VPN gateway or authentication policy.
@@ -150,16 +166,16 @@ For an existing Open40VPN installation, use the same commands to upgrade, or, on
 
 **Fedora 44 Workstation (x86_64)**
 
-Download the native RPM and matching checksum from the [v2.6.0 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.6.0):
+Download the native RPM and matching checksum from the [v2.7.0 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.0):
 
 ```bash
-wget https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn-2.6.0-1.fc44.x86_64.rpm && \
-  wget https://github.com/themehdi/Open40VPN/releases/download/v2.6.0/open40vpn-2.6.0-1.fc44.x86_64.rpm.sha256 && \
-  sha256sum -c open40vpn-2.6.0-1.fc44.x86_64.rpm.sha256 && \
-  sudo dnf install ./open40vpn-2.6.0-1.fc44.x86_64.rpm
+wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn-2.7.0-1.fc44.x86_64.rpm && \
+  wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn-2.7.0-1.fc44.x86_64.rpm.sha256 && \
+  sha256sum -c open40vpn-2.7.0-1.fc44.x86_64.rpm.sha256 && \
+  sudo dnf install ./open40vpn-2.7.0-1.fc44.x86_64.rpm
 ```
 
-DNF installs required runtime dependencies, including the GNOME AppIndicator extension when GNOME Shell is installed and weak dependencies are enabled. No compiler or manual Python setup is needed for a prebuilt RPM. You can also use `bash open40vpn-install.sh --rpm /path/to/open40vpn-2.6.0-1.fc44.x86_64.rpm` for additional safety checks.
+DNF installs required runtime dependencies, including the GNOME AppIndicator extension when GNOME Shell is installed and weak dependencies are enabled. No compiler or manual Python setup is needed for a prebuilt RPM. You can also use `bash open40vpn-install.sh --rpm /path/to/open40vpn-2.7.0-1.fc44.x86_64.rpm` for additional safety checks.
 
 The RPM requires the exact strongSwan version used during its build. If the dependency is not satisfiable, use the one-command source installer to build for your installed version. Do not force installation, downgrade strongSwan or disable SELinux. For GNOME tray support, log out and back in after installing the extension, then enable it with:
 
@@ -171,7 +187,7 @@ Restart Open40VPN and select **Settings → Close button behavior → Minimize t
 
 ## Uninstall
 
-**One-command uninstall — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13, Fedora 44.**
+**One-command uninstall — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13, Fedora 44, Rocky Linux 9/10, and Gentoo.**
 
 
 Disconnect the VPN and completely exit Open40VPN, including the system tray. Then run as your normal desktop user:
@@ -185,16 +201,25 @@ Review [uninstall.sh](uninstall.sh) before running downloaded code with sudo acc
 > [!NOTE]
 > The uninstaller requires live validation. Open40VPN profiles and saved credentials are designed to be preserved.
 
-The uninstaller removes only Open40VPN (via dpkg on Ubuntu/Debian and RPM on Fedora), including its packaged helper, launcher, native plugin and any package-owned AppArmor snippet. It removes the current user's Open40VPN autostart entry, but preserves VPN profiles, settings, saved credentials and exported backups. It refuses to proceed if Open40VPN is running or private VPN recovery state remains. A development helper installation must be handled separately.
+The uninstaller removes only Open40VPN (via dpkg on Ubuntu/Debian, RPM on Fedora/Rocky, and native Portage on Gentoo), including its packaged helper, launcher, native plugin and any package-owned AppArmor snippet. It removes the current user's Open40VPN autostart entry, but preserves VPN profiles, settings, saved credentials and exported backups. It refuses to proceed if Open40VPN is running or private VPN recovery state remains. A development helper installation must be handled separately.
 
 Shared dependencies (strongSwan, systemd-resolved, Python and system libraries) are retained. The uninstaller does not change DNS, re-enable disabled VPN services or run APT autoremove. For a fully clean dependency and initial resolver test, use a fresh VM or snapshot.
 
-## Experimental Rocky Linux builds
+## Rocky Linux 9 and 10 RPMs
 
-Rocky Linux 9 and 10 support is under development. These RPMs are test
-artifacts, not part of the v2.6.0 stable release. See the
-[Rocky RPM instructions](packaging/rpm/ROCKY.md) for prerequisites,
-source builds, installation and safe removal.
+Rocky 9.9 was verified in a desktop VM; Rocky 10 is verified through automated build, installation, component detection and removal tests. Download the matching RPM and checksum from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.0).
+
+```bash
+# Rocky Linux 9 example; use el10 on Rocky Linux 10.
+sha256sum -c open40vpn-2.7.0-1.el9.x86_64.rpm.sha256
+bash open40vpn-install.sh --enable-rocky-repos --rpm ./open40vpn-2.7.0-1.el9.x86_64.rpm
+```
+
+For prerequisites, exact strongSwan ABI handling, GNOME tray and manual upgrades, see [Rocky RPM instructions](packaging/rpm/ROCKY.md).
+
+## Gentoo (experimental)
+
+Gentoo uses a locally generated Portage ebuild and native system packages, not a prebuilt RPM or DEB. See the one-command installer above and [Gentoo Portage instructions](packaging/gentoo/README.md). The initial target is amd64 glibc/systemd; OpenRC and musl are not supported. Live desktop VPN and embedded-browser tests are pending.
 
 ## Build from source
 
@@ -274,8 +299,8 @@ The development extra includes full PySide6, including the optional embedded SAM
 For this development version:
 
 ```bash
-python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.6.0-1_amd64.deb
-bash scripts/inspect-deb.sh dist/open40vpn_2.6.0-1_amd64.deb
+python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.7.0-1_amd64.deb
+bash scripts/inspect-deb.sh dist/open40vpn_2.7.0-1_amd64.deb
 ```
 
 VPN DNS management requires a working `systemd-resolved` service. If it is not active, review the host's DNS setup before installing or activating it; doing so can change `/etc/resolv.conf`. The one-command installer provides DNS checks and a rollback attempt on failure. For a manual installation, ensure DNS is operational first.
@@ -283,7 +308,7 @@ VPN DNS management requires a working `systemd-resolved` service. If it is not a
 ```bash
 resolvectl status
 getent hosts github.com
-sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.6.0-1_amd64.deb
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.7.0-1_amd64.deb
 ```
 
 Use the actual generated filename if building another version. Never transfer the package to a different distribution.
@@ -328,7 +353,7 @@ Open **Profiles → New profile**, select the VPN type, enter the settings suppl
 
 ### Import FortiClient XML
 
-Open40VPN v2.6.0 supports standard FortiClient XML and Open40VPN password-protected PSK fields. Both import modes have been manually tested.
+Open40VPN v2.7.0 supports standard FortiClient XML and Open40VPN password-protected PSK fields. Both import modes have been manually tested.
 
 1. Obtain a readable XML configuration from FortiClient, EMS or your network administrator.
 2. Open **Profiles → Import** and select the XML file.

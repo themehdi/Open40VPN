@@ -33,6 +33,7 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       sha: ${{ steps.tag.outputs.sha }}
       rpm: ${{ steps.tag.outputs.rpm }}
+      new_distros: ${{ steps.tag.outputs.new_distros }}
     steps:
       - name: Validate release tag
         id: tag
@@ -61,6 +62,11 @@ jobs:
             echo "rpm=true" >> "$GITHUB_OUTPUT"
           else
             echo "rpm=false" >> "$GITHUB_OUTPUT"
+          fi
+          if ((10#$major > 2 || (10#$major == 2 && 10#$minor >= 7))); then
+            echo "new_distros=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "new_distros=false" >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -177,7 +183,7 @@ jobs:
           docker run --rm --platform linux/amd64 \
             -v "$PWD:/work" -w /work \
             -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e TAG \
-            fedora:44 bash scripts/test-fedora-rpm.sh
+            quay.io/fedora/fedora:44 bash scripts/test-fedora-rpm.sh
       - uses: actions/upload-artifact@v4
         with:
           name: fedora-package-44
@@ -186,13 +192,64 @@ jobs:
             dist/*.sha256
           if-no-files-found: error
 
+  build-rocky:
+    name: Build Rocky Linux ${{ matrix.major }} RPM
+    needs: prepare
+    if: needs.prepare.outputs.new_distros == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Build, install, test and uninstall in Rocky
+        env:
+          MAJOR: ${{ matrix.major }}
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e MAJOR \
+            "quay.io/rockylinux/rockylinux:$MAJOR" bash scripts/test-rocky-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rocky-package-${{ matrix.major }}
+          path: |
+            dist/*.rpm
+            dist/*.rpm.sha256
+          if-no-files-found: error
+
+  build-gentoo:
+    name: Gentoo experimental native install and uninstall
+    needs: prepare
+    if: needs.prepare.outputs.new_distros == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Verify official Gentoo snapshots and test one-command installation
+        run: bash scripts/run-gentoo-ci.sh
+
   publish:
     name: Attach all packages to GitHub Release
-    needs: [prepare, build, build-rpm]
+    needs: [prepare, build, build-rpm, build-rocky, build-gentoo]
     if: >-
       always() && needs.prepare.result == 'success' && needs.build.result == 'success' &&
       ((needs.prepare.outputs.rpm == 'true' && needs.build-rpm.result == 'success') ||
        (needs.prepare.outputs.rpm == 'false' && needs.build-rpm.result == 'skipped')) &&
+      ((needs.prepare.outputs.new_distros == 'true' && needs.build-rocky.result == 'success' && needs.build-gentoo.result == 'success') ||
+       (needs.prepare.outputs.new_distros == 'false' && needs.build-rocky.result == 'skipped' && needs.build-gentoo.result == 'skipped')) &&
       (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     permissions:
@@ -214,9 +271,18 @@ jobs:
           name: fedora-package-44
           path: dist
 
+      - name: Download Rocky RPMs
+        if: needs.prepare.outputs.new_distros == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rocky-package-*
+          merge-multiple: true
+          path: dist
+
       - name: Verify complete release set
         env:
           RPM_REQUIRED: ${{ needs.prepare.outputs.rpm }}
+          NEW_DISTROS_REQUIRED: ${{ needs.prepare.outputs.new_distros }}
         run: |
           set -euo pipefail
           cd dist
@@ -232,6 +298,14 @@ jobs:
             test -s "$name"
             test -s "$name.sha256"
             sha256sum -c "$name.sha256"
+          fi
+          if [[ "$NEW_DISTROS_REQUIRED" == true ]]; then
+            for major in 9 10; do
+              name="open40vpn-${TAG#v}-1.el$major.x86_64.rpm"
+              test -s "$name"
+              test -s "$name.sha256"
+              sha256sum -c "$name.sha256"
+            done
           fi
           # Keep the original Ubuntu 24.04 naming for existing APT tooling.
           # Backfills leave the original published legacy asset untouched.

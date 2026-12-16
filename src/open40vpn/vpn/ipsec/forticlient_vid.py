@@ -50,8 +50,14 @@ PLUGIN_NAME = "fvl-forticlient-vid"
 PLUGIN_SONAME = f"libstrongswan-{PLUGIN_NAME}.so"
 DEB_PLUGINDIR = Path("/usr/lib/ipsec/plugins")
 RPM_PLUGINDIR = Path("/usr/lib64/strongswan/plugins")
-PLUGINDIR = (
-    RPM_PLUGINDIR if RPM_PLUGINDIR.is_dir() and not DEB_PLUGINDIR.is_dir() else DEB_PLUGINDIR
+GENTOO_PLUGINDIR = Path("/usr/lib64/ipsec/plugins")
+PLUGINDIR = next(
+    (
+        directory
+        for directory in (DEB_PLUGINDIR, RPM_PLUGINDIR, GENTOO_PLUGINDIR)
+        if directory.is_dir()
+    ),
+    DEB_PLUGINDIR,
 )
 PLUGINDIR_PATH = PLUGINDIR / PLUGIN_SONAME
 APP_PLUGIN_DIR = Path("/usr/libexec/open40vpn/plugins")

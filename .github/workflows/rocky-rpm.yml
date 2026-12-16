@@ -1,4 +1,4 @@
-name: Rocky Linux RPM (experimental)
+name: Rocky Linux RPM
 
 on:
   push:
