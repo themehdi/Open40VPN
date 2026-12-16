@@ -239,7 +239,7 @@ rpmbuild -bb "$ROOT/packaging/rpm/open40vpn.spec" \
   --define "_topdir $top" --define "app_version $VERSION" \
   --define "payload_dir $STAGING" --define "ss_evr $STRONGSWAN_EVR" \
   --define "python_minor $PYTHON_MINOR"
-out="$top/RPMS/x86_64/open40vpn-$VERSION-0.1.rpmtest.fc44.x86_64.rpm"
+out="$top/RPMS/x86_64/open40vpn-$VERSION-0.2.rpmtest.fc44.x86_64.rpm"
 [[ -f "$out" ]] || die "Expected RPM not produced"
 install -m 0644 "$out" "$DIST/"
 rpm -qpl "$out"
