@@ -42,7 +42,10 @@ DEPEND="=net-vpn/strongswan-@SS_VERSION@[eap,openssl,curl,strongswan_plugins_vic
 BDEPEND="sys-devel/binutils"
 
 src_compile() {
+	# Portage exports ROOT (usually /); override the Makefile's source-root
+	# variable and keep the mandatory native runtime symbol check enabled.
 	emake -C native/fvl-forticlient-vid \
+		ROOT="${S}" CHECK_SYMBOLS="${S}/scripts/check-fvl-forticlient-vid-symbols.sh" \
 		CC="$(tc-getCC)" SS_SRC="${S}/strongswan-source" \
 		STRONGSWAN_VERSION="@SS_UPSTREAM@" IPSEC_LIBDIR="@LIBDIR@" \
 		CFLAGS="${CFLAGS} -fPIC -Wall -Wextra -Werror=incompatible-pointer-types -Werror=implicit-function-declaration" \
