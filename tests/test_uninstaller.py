@@ -20,6 +20,9 @@ def test_uninstaller_safety_guards() -> None:
     script = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
     purge = script.index("sudo dpkg --purge open40vpn")
     assert script.index("sudo pgrep") < purge
+    assert script.index("/run/charon.fvl.dns") < script.index("sudo rpm -e open40vpn")
+    assert "--noautoremove" not in script
+    assert "--nodeps" not in script
     assert script.index("/run/charon.fvl.dns") < purge
     assert script.index("/run/openfortivpn.fvl.dns") < purge
     assert "sudo rm" not in script

@@ -41,7 +41,7 @@ def test_ci_stays_on_python_3_10_and_3_12() -> None:
     assert "contents: read" in text
 
 
-def test_release_workflow_is_tag_or_manual_backfill_only() -> None:
+def test_release_workflow_builds_candidates_and_publishes_only_tags() -> None:
     text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     assert "pull_request" not in text
     assert "tags:" in text
@@ -59,6 +59,12 @@ def test_release_workflow_is_tag_or_manual_backfill_only() -> None:
     assert "APT_SIGNING_KEY" not in text
     assert "APT_SIGNING_PASSPHRASE" not in text
     assert "softprops/action-gh-release" in text
+    assert '"release/v*.*.*"' in text
+    assert "fedora:44 bash scripts/test-fedora-rpm.sh" in text
+    publish = text.split("  publish:", 1)[1]
+    assert "needs.build-rpm.result == 'success'" in publish
+    assert "github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'" in publish
+    assert "open40vpn-${TAG#v}-1.fc44.x86_64.rpm" in publish
 
 
 def test_apt_publish_does_not_trigger_on_release_published() -> None:

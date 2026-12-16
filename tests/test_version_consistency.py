@@ -18,14 +18,14 @@ def _load():
     return module
 
 
-def test_source_versions_are_2_5_5() -> None:
+def test_source_versions_are_2_6_0() -> None:
     module = _load()
     versions = module.collect_versions()
-    assert versions["application"] == "2.5.5"
-    assert versions["pyproject"] == "2.5.5"
-    assert versions["debian_control"] == "2.5.5-1"
-    assert versions["debian_changelog"] == "2.5.5-1"
-    assert versions["build_script"] == "2.5.5-1"
+    assert versions["application"] == "2.6.0"
+    assert versions["pyproject"] == "2.6.0"
+    assert versions["debian_control"] == "2.6.0-1"
+    assert versions["debian_changelog"] == "2.6.0-1"
+    assert versions["build_script"] == "2.6.0-1"
 
 
 def test_validate_passes_without_tag(monkeypatch) -> None:
@@ -44,8 +44,8 @@ def test_tag_must_match_application(monkeypatch) -> None:
     module = _load()
     monkeypatch.setattr(module, "detect_release_tag", lambda: "v1.4.0")
     errors = module.validate()
-    assert any("v1.4.0" in item and "v2.5.5" in item for item in errors)
-    monkeypatch.setattr(module, "detect_release_tag", lambda: "v2.5.5")
+    assert any("v1.4.0" in item and "v2.6.0" in item for item in errors)
+    monkeypatch.setattr(module, "detect_release_tag", lambda: "v2.6.0")
     assert module.validate(require_tag=True) == []
 
 
@@ -71,7 +71,7 @@ def test_expected_tag_wins_over_workflow_run_github_ref(monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_REF_TYPE", "branch")
     monkeypatch.setattr(module, "detect_release_tag", lambda: None)
     assert module.validate(require_tag=True)
-    assert module.validate(require_tag=True, expected_tag="v2.5.5") == []
+    assert module.validate(require_tag=True, expected_tag="v2.6.0") == []
 
 
 def test_expected_tag_must_be_stable() -> None:
@@ -84,7 +84,7 @@ def test_expected_tag_must_be_stable() -> None:
 def test_expected_tag_must_match_source_version() -> None:
     module = _load()
     errors = module.validate(require_tag=True, expected_tag="v1.6.3")
-    assert any("v1.6.3" in item and "v2.5.5" in item for item in errors)
+    assert any("v1.6.3" in item and "v2.6.0" in item for item in errors)
 
 
 def test_expected_tag_rejects_wrong_deb_version(monkeypatch) -> None:
@@ -96,10 +96,10 @@ def test_expected_tag_rejects_wrong_deb_version(monkeypatch) -> None:
     )
     errors = module.validate(
         require_tag=True,
-        expected_tag="v2.5.5",
+        expected_tag="v2.6.0",
         deb=Path("open40vpn_1.6.3-1_amd64.deb"),
     )
-    assert any("1.6.3-1" in item and "2.5.5-1" in item for item in errors)
+    assert any("1.6.3-1" in item and "2.6.0-1" in item for item in errors)
 
 
 def test_expected_tag_rejects_wrong_package(monkeypatch) -> None:
@@ -107,12 +107,12 @@ def test_expected_tag_rejects_wrong_package(monkeypatch) -> None:
     monkeypatch.setattr(
         module,
         "debian_package_fields",
-        lambda _path: ("unrelated-vpn", "2.5.5-1", "amd64"),
+        lambda _path: ("unrelated-vpn", "2.6.0-1", "amd64"),
     )
     errors = module.validate(
         require_tag=True,
-        expected_tag="v2.5.5",
-        deb=Path("open40vpn_2.5.5-1_amd64.deb"),
+        expected_tag="v2.6.0",
+        deb=Path("open40vpn_2.6.0-1_amd64.deb"),
     )
     assert any("Package" in item and "unrelated-vpn" in item for item in errors)
 
@@ -122,21 +122,21 @@ def test_expected_tag_rejects_wrong_architecture(monkeypatch) -> None:
     monkeypatch.setattr(
         module,
         "debian_package_fields",
-        lambda _path: ("open40vpn", "2.5.5-1", "arm64"),
+        lambda _path: ("open40vpn", "2.6.0-1", "arm64"),
     )
     errors = module.validate(
         require_tag=True,
-        expected_tag="v2.5.5",
-        deb=Path("open40vpn_2.5.5-1_amd64.deb"),
+        expected_tag="v2.6.0",
+        deb=Path("open40vpn_2.6.0-1_amd64.deb"),
     )
     assert any("Architecture" in item and "arm64" in item for item in errors)
 
 
 def test_matching_preview_tag_allows_source_build_only(monkeypatch) -> None:
     module = _load()
-    monkeypatch.setattr(module, "detect_release_tag", lambda: "v2.5.5-preview")
+    monkeypatch.setattr(module, "detect_release_tag", lambda: "v2.6.0-preview")
     assert module.validate(require_tag=False) == []
     assert module.validate(require_tag=True)
-    assert module.validate(expected_tag="v2.5.5-preview")
+    assert module.validate(expected_tag="v2.6.0-preview")
     monkeypatch.setattr(module, "detect_release_tag", lambda: "v2.4.9-preview")
     assert module.validate(require_tag=False)
