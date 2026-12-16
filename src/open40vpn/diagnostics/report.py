@@ -36,16 +36,16 @@ def format_diagnostic_report(
     path = helper_path
     if helper_check is not None and helper_check.detail:
         detail = helper_check.detail
-        if not detected and "detected protocol:" in detail:
-            detected = detail.split("detected protocol:", 1)[1].split(";", 1)[0].strip()
+        if not detected and "detected helper version:" in detail:
+            detected = detail.split("detected helper version:", 1)[1].split(";", 1)[0].strip()
         if not path and "effective path:" in detail:
             path = detail.split("effective path:", 1)[1].strip()
     lines = [
         "Open40VPN Diagnostic Report",
         f"Generated: {generated}",
         f"Application: {app_version}",
-        f"Helper protocol expected: {helper_protocol}",
-        f"Helper protocol detected: {sanitize_diagnostic_text(detected or '—')}",
+        f"Helper version expected: {helper_protocol}",
+        f"Helper version detected: {sanitize_diagnostic_text(detected or '—')}",
         f"Helper path: {sanitize_diagnostic_text(path or '—')}",
         f"OS: {sanitize_diagnostic_text(os_name)}",
         f"Kernel: {sanitize_diagnostic_text(kernel)}",

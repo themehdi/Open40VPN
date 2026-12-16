@@ -56,7 +56,11 @@ PLUGINDIR = (
 PLUGINDIR_PATH = PLUGINDIR / PLUGIN_SONAME
 APP_PLUGIN_DIR = Path("/usr/libexec/open40vpn/plugins")
 APP_PLUGIN_PATH = APP_PLUGIN_DIR / PLUGIN_SONAME
-SYSTEM_PLUGIN_CONF = Path(f"/etc/strongswan.d/charon/{PLUGIN_NAME}.conf")
+SYSTEM_PLUGIN_CONF = (
+    Path(f"/etc/strongswan/strongswan.d/charon/{PLUGIN_NAME}.conf")
+    if PLUGINDIR == RPM_PLUGINDIR
+    else Path(f"/etc/strongswan.d/charon/{PLUGIN_NAME}.conf")
+)
 
 # Exact raw Vendor ID bytes from the golden FortiClient IKE_SA_INIT.
 VID_CONNECT_LICENSE = bytes.fromhex("4c53427b6d465d1b337bb755a37a7fef")

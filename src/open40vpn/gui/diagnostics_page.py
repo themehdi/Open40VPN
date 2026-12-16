@@ -32,7 +32,6 @@ from open40vpn.diagnostics.platform_info import (
     architecture,
     desktop_session_type,
     kernel_release,
-    query_dpkg_version,
     read_os_pretty_name,
 )
 from open40vpn.diagnostics.service import (
@@ -278,7 +277,6 @@ class DiagnosticsPage(QWidget):
             session_type=desktop_session_type(),
             log_buffer=self._vpn.log_buffer,
             openfortivpn_version=snapshot.openfortivpn_version or "",
-            strongswan_version=query_dpkg_version("strongswan"),
         )
 
     def selected_profile(self) -> ConnectionProfile | None:

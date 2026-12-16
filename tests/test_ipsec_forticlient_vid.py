@@ -935,7 +935,10 @@ def test_plugin_paths_stay_isolated() -> None:
         Path("/usr/lib64/strongswan/plugins") / PLUGIN_SONAME,
     }
     assert APP_PLUGIN_PATH == Path("/usr/libexec/open40vpn/plugins") / PLUGIN_SONAME
-    assert SYSTEM_PLUGIN_CONF == Path("/etc/strongswan.d/charon/fvl-forticlient-vid.conf")
+    assert SYSTEM_PLUGIN_CONF in {
+        Path("/etc/strongswan.d/charon/fvl-forticlient-vid.conf"),
+        Path("/etc/strongswan/strongswan.d/charon/fvl-forticlient-vid.conf"),
+    }
     assert plugin_is_installed(path=Path("/missing/libstrongswan-fvl-forticlient-vid.so")) is False
 
 
@@ -996,7 +999,7 @@ def test_packaging_installs_plugin_without_system_conf() -> None:
     assert "check-fvl-forticlient-vid-symbols.sh" in build
     assert "check_plugin_symbols" in build
     assert "build-fvl-forticlient-vid.sh" in script
-    assert SYSTEM_PLUGIN_CONF.as_posix() in script
+    assert "/etc/strongswan.d/charon/fvl-forticlient-vid.conf" in script
     assert "must not exist" in script
     assert "systemctl" not in script
     assert "strongswan-starter" not in script
