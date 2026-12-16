@@ -39,7 +39,7 @@ requires-python = ">=3.10"
 dependencies = [
     "PySide6-Essentials>=6.6",
     "keyring>=25",
-    "cryptography>=43",
+    "cryptography>=44",
 ]
 
 [project.optional-dependencies]
