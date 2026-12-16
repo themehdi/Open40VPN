@@ -288,8 +288,7 @@ class ProfilesPage(QWidget):
         """Preview and import profiles; encrypted PSKs go directly to the keyring."""
         try:
             payloads, encrypted = load_xml_import(path)
-            modes = [requires_password(value) for value in encrypted if value]
-            password_required = any(modes)
+            protected_count = sum(requires_password(value) for value in encrypted if value)
             count = sum(value is not None for value in encrypted)
             if interactive:
                 dialog = QMessageBox(dialog_parent_for(self))
@@ -299,7 +298,7 @@ class ProfilesPage(QWidget):
                     f"Import {len(payloads)} IKEv2 SAML profiles?\n"
                     "Existing names will be renamed rather than overwritten.\n"
                     "Only Open40VPN encrypted PSKs are imported; Fortinet PSKs are ignored.\n"
-                    f"{count} profiles contain encrypted PSKs.\n"
+                    f"{count} profiles contain encrypted PSKs ({protected_count} password-protected).\n"
                     "Embedded browser settings, session resumption, scripts, "
                     "client-side routes and DNS, and other EMS settings are not imported. "
                     "Review each profile before connecting."
@@ -316,11 +315,11 @@ class ProfilesPage(QWidget):
                 dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
                 if dialog.exec() != QMessageBox.StandardButton.Ok:
                     return None
-            if password_required and interactive:
+            if interactive:
                 import_password, accepted = QInputDialog.getText(
                     dialog_parent_for(self),
                     "XML import password",
-                    "Enter the password used to encrypt the PSKs:",
+                    "Import password (leave blank if none was set):",
                     QLineEdit.EchoMode.Password,
                 )
                 if not accepted:

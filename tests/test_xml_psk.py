@@ -106,3 +106,45 @@ def test_gui_import_password_protected(qapp, tmp_path, monkeypatch):
     profile = page.import_profile(source=path, import_password=PASSWORD)
     assert profile is not None
     assert store.get(profile.id) == PSK
+
+
+@pytest.mark.parametrize(
+    ("encryption_password", "entered_password", "expected_success"),
+    [
+        (None, "", True),
+        (None, "unused", True),
+        (PASSWORD, "", False),
+        (PASSWORD, "incorrect", False),
+        (PASSWORD, PASSWORD, True),
+    ],
+)
+def test_gui_always_offers_optional_import_password(
+    qapp, tmp_path, monkeypatch, encryption_password, entered_password, expected_success
+):
+    from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+    from open40vpn.gui.profiles_page import ProfilesPage
+
+    store = MemoryPskStore()
+    manager = ProfileManager(config_dir=tmp_path, psk_store=store)
+    encoded = encrypt_psk(PSK, encryption_password)
+    path = write_xml(tmp_path, connection().replace("synthetic-not-a-secret", encoded))
+    page = ProfilesPage(manager)
+    prompts = []
+
+    def enter_password(*args):
+        prompts.append(args[2])
+        return entered_password, True
+
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: QMessageBox.StandardButton.Ok)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: None)
+    monkeypatch.setattr(QInputDialog, "getText", enter_password)
+    profile = page._import_forticlient_xml(path)
+    assert len(prompts) == 1
+    assert "leave blank" in prompts[0]
+    if expected_success:
+        assert profile is not None
+        assert store.get(profile.id) == PSK
+    else:
+        assert profile is None
+        assert not manager.list_profiles()
