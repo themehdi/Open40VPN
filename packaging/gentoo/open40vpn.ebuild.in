@@ -32,7 +32,7 @@ RDEPEND="
 	gnome? ( gnome-extra/gnome-shell-extension-appindicator )
 	$(python_gen_cond_dep '
 		>=dev-python/pyside-6.6[gui,network,widgets,dbus,${PYTHON_USEDEP}]
-		webengine? ( >=dev-python/pyside-6.6[webengine,${PYTHON_USEDEP}] )
+		webengine? ( >=dev-python/pyside-6.6[webengine,webchannel,printsupport,${PYTHON_USEDEP}] )
 		>=dev-python/cryptography-44[${PYTHON_USEDEP}]
 		>=dev-python/keyring-25[${PYTHON_USEDEP}]
 		dev-python/secretstorage[${PYTHON_USEDEP}]

@@ -16,7 +16,7 @@ net-vpn/strongswan eap openssl curl strongswan_plugins_vici -non-root
 dev-python/pyside gui network widgets dbus
 FLAGS
 # First validate the native VPN dependencies and prepare authenticated Gentoo source.
-emerge --oneshot --verbose --getbinpkg --autounmask=n \
+emerge --oneshot --verbose --quiet-build=y --getbinpkg --autounmask=n \
   'net-vpn/strongswan[eap,openssl,curl,strongswan_plugins_vici,-non-root]' \
   '>=net-vpn/openfortivpn-1.24.1' net-dialup/ppp
 cpv="$(portageq best_version / net-vpn/strongswan)"
@@ -60,7 +60,7 @@ emerge --pretend --verbose --autounmask=n --oneshot \
   '>=dev-python/cryptography-44' '>=dev-python/keyring-25' \
   sys-auth/polkit sys-apps/iproute2 x11-misc/xdg-utils
 # Embedded WebEngine is optional; print the dependency plan as diagnostic evidence.
-emerge --pretend --verbose --oneshot '>=dev-python/pyside-6.6[webengine]' || true
+emerge --pretend --verbose --oneshot '>=dev-python/pyside-6.6[webengine,webchannel,printsupport]' || true
 echo "Gentoo native VPN ABI and baseline GUI dependency preflight passed."
 
 bash /work/scripts/test-gentoo-package.sh "$src" "$libdir"
