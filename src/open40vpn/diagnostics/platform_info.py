@@ -99,7 +99,7 @@ def query_portage_version(package: str) -> str:
     prefix = package + "-"
     if not cpv.startswith(prefix):
         return ""
-    version = cpv[len(prefix):]
+    version = cpv[len(prefix) :]
     return version if re.fullmatch(r"[0-9][a-zA-Z0-9._-]*", version) else ""
 
 
