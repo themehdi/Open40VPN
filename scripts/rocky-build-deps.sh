@@ -10,7 +10,7 @@ if [[ $EUID != 0 ]]; then prefix=(sudo); fi
 "${prefix[@]}" dnf config-manager --set-enabled crb
 "${prefix[@]}" dnf -y install epel-release
 "${prefix[@]}" dnf -y install \
-  ca-certificates curl git python3.12 python3.12-pip gcc make autoconf automake \
+  ca-certificates git python3.12 python3.12-pip gcc make autoconf automake \
   binutils rpm-build rpmdevtools pkgconf-pkg-config openssl-devel tar gzip patch \
   strongswan polkit ppp iproute procps-ng xdg-utils gnome-keyring systemd-resolved \
   openssl-libs glib2 dbus-libs fontconfig mesa-libEGL mesa-libGL mesa-libgbm \
