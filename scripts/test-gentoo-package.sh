@@ -20,10 +20,13 @@ mapfile -t plugin_dirs < <(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {s
 [[ "${#plugin_dirs[@]}" == 1 ]]
 plugindir="${plugin_dirs[0]}"
 case "$plugindir" in /usr/lib64/ipsec/plugins|/usr/lib/ipsec/plugins|/usr/lib64/strongswan/plugins) ;; *) echo "Unsupported native plugin dir: $plugindir"; exit 1 ;; esac
-of="$(command -v openfortivpn)"
+# Merged-sbin Gentoo resolves /usr/sbin/openfortivpn to /usr/bin/openfortivpn.
+# Check the canonical executable against the installed package's CONTENTS.
+of="$(readlink -e -- "$(command -v openfortivpn)")"
 case "$of" in /usr/bin/openfortivpn|/usr/sbin/openfortivpn) ;; *) echo "Unsupported SSL binary: $of"; exit 1 ;; esac
 of_cpv="$(portageq best_version / net-vpn/openfortivpn)"
-grep -F "obj $of " "/var/db/pkg/$of_cpv/CONTENTS"
+test -x "$of"
+awk -v path="$of" '$1=="obj" && $2==path {found=1} END {exit !found}' "/var/db/pkg/$of_cpv/CONTENTS"
 test ! -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"
 # A private CI-only overlay, not a modification to the official Gentoo repository.
 overlay=/var/db/repos/open40vpn-ci
@@ -55,7 +58,7 @@ sed -e "s|@DISTFILE@|$distfile|g" -e "s|@SS_VERSION@|$ss_version|g" \
 ebuild "$ebuild" manifest
 atom="=net-vpn/open40vpn-$version::open40vpn-ci"
 emerge --pretend --verbose --autounmask=n "$atom"
-emerge --ask=n --verbose --getbinpkg --autounmask=n "$atom"
+emerge --ask=n --verbose --quiet-build=y --getbinpkg --autounmask=n "$atom"
 test "$(portageq best_version / net-vpn/open40vpn)" == "net-vpn/open40vpn-$version"
 test -x /usr/bin/open40vpn
 test -x /usr/libexec/open40vpn/vpn-helper
