@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.5] - 2026-12-15
+
+- Add password-protected XML PSK import using AES-256-GCM and Argon2id.
+- Store imported PSKs in the system credential store.
+- Reject protected imports on incorrect password or cancellation.
+- Preserve standard FortiClient XML import without credentials.
+
 ## [2.5.4] - 2026-12-15
 
 - Correct the release workflow regression test for the three-distribution build matrix.
