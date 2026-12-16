@@ -118,7 +118,11 @@ class AboutPage(QWidget):
         self._version = QLabel(f"Application: {__version__}")
         self._version.setObjectName("aboutVersion")
         debian = self._install_info.debian_version or "not installed as a Debian package"
-        self._debian = QLabel(f"Debian package: {debian}")
+        self._debian = QLabel(
+            "RPM package: experimental"
+            if self._install_info.method == "rpm"
+            else f"Debian package: {debian}"
+        )
         self._debian.setObjectName("aboutDebianPackage")
         self._install_method = QLabel(f"Install method: {self._install_info.method_label()}")
         self._install_method.setObjectName("aboutInstallMethod")

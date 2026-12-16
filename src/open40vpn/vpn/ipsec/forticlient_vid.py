@@ -44,15 +44,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from open40vpn.diagnostics.platform_info import is_rocky_linux
 from open40vpn.profiles.ipsec import IpsecSettings
 
 PLUGIN_NAME = "fvl-forticlient-vid"
 PLUGIN_SONAME = f"libstrongswan-{PLUGIN_NAME}.so"
-PLUGINDIR = Path("/usr/lib/ipsec/plugins")
+
+
+_ROCKY = is_rocky_linux()
+PLUGINDIR = Path("/usr/lib64/strongswan/plugins" if _ROCKY else "/usr/lib/ipsec/plugins")
 PLUGINDIR_PATH = PLUGINDIR / PLUGIN_SONAME
 APP_PLUGIN_DIR = Path("/usr/libexec/open40vpn/plugins")
 APP_PLUGIN_PATH = APP_PLUGIN_DIR / PLUGIN_SONAME
-SYSTEM_PLUGIN_CONF = Path(f"/etc/strongswan.d/charon/{PLUGIN_NAME}.conf")
+_CONF_DIR = "/etc/strongswan/strongswan.d" if _ROCKY else "/etc/strongswan.d"
+SYSTEM_PLUGIN_CONF = Path(f"{_CONF_DIR}/charon/{PLUGIN_NAME}.conf")
 
 # Exact raw Vendor ID bytes from the golden FortiClient IKE_SA_INIT.
 VID_CONNECT_LICENSE = bytes.fromhex("4c53427b6d465d1b337bb755a37a7fef")

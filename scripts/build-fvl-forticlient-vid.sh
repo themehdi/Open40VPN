@@ -89,6 +89,17 @@ build_plugin() {
   . /etc/os-release
   local target="${ID:-unknown}-${VERSION_ID:-unknown}"
   local installed
+  if [[ "$target" == rocky-9* || "$target" == rocky-10* ]]; then
+    STRONGSWAN_VERSION="$(rpm -q --qf '%{VERSION}' strongswan)"
+    [[ "$STRONGSWAN_VERSION" == 6.0.* || "$STRONGSWAN_VERSION" == 5.9.* ]] || die "Untested strongSwan series"
+    SS_SRC="$(bash "${ROOT}/scripts/fetch-rpm-strongswan.sh")"
+    local libdir=/usr/lib64/strongswan
+    make -C "$PLUGIN_DIR" clean
+    make -C "$PLUGIN_DIR" SS_SRC="$SS_SRC" STRONGSWAN_VERSION="$STRONGSWAN_VERSION" \
+      IPSEC_LIBDIR="$libdir" LIBS="-L$libdir -Wl,-rpath,$libdir -l:libcharon.so.0 -l:libstrongswan.so.0"
+    IPSEC_LIBDIR="$libdir" check_plugin_symbols "${PLUGIN_DIR}/${PLUGIN_SONAME}"
+    return
+  fi
   installed="$(dpkg-query -W -f='${source:Version}' libstrongswan)"
   [[ -n "$installed" ]] || die "Install distro strongSwan before building"
   [[ "$(dpkg-query -W -f='${source:Version}' strongswan-libcharon)" == "$installed" ]] || die "Mismatched charon and strongSwan source versions"
@@ -118,6 +129,8 @@ install_plugin() {
   if [[ "${EUID}" -ne 0 ]]; then
     die "install requires root (used by scripts/install-dev-helper.sh)"
   fi
+  . /etc/os-release
+  [[ "${ID:-}" != rocky ]] || die "On Rocky Linux use the RPM package, not manual plugin installation"
   build_plugin
   mkdir -p "${APP_PLUGIN_DIR}" "${PLUGINDIR}"
   install -m 0644 "${PLUGIN_DIR}/${PLUGIN_SONAME}" "${APP_PLUGIN_DIR}/${PLUGIN_SONAME}"

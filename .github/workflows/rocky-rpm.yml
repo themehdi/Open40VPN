@@ -1,0 +1,65 @@
+name: Rocky Linux RPM (experimental)
+
+on:
+  push:
+    branches:
+      - rocky-rpm
+    tags:
+      - "v*.*.*"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "src/**"
+      - "packaging/**"
+      - ".github/workflows/rocky-rpm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Rocky Linux ${{ matrix.major }} x86_64
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and install on Rocky Linux
+        env:
+          MAJOR: ${{ matrix.major }}
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD:/work" -w /work \
+            -e MAJOR -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            -e QT_QPA_PLATFORM=offscreen -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
+            "rockylinux:$MAJOR" bash -euxo pipefail -c '
+              bash scripts/rocky-build-deps.sh
+              getent group "$BUILD_GID" >/dev/null || groupadd -g "$BUILD_GID" builder
+              useradd -m -u "$BUILD_UID" -g "$BUILD_GID" -s /bin/bash builder
+              runuser -u builder -- bash scripts/build-rpm.sh
+              version="$(sed -n '"'"'s/^version = "\([0-9.]*\)"$/\1/p'"'"' pyproject.toml)"
+              name="open40vpn-$version-1.el$MAJOR.x86_64.rpm"
+              (cd dist && sha256sum -c "$name.sha256")
+              rpm -qpl "dist/$name"
+              dnf -y install "/work/dist/$name"
+              rpm -q open40vpn
+              /usr/libexec/open40vpn/vpn-helper --version
+              /usr/libexec/open40vpn/openfortivpn --version
+              runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
+              runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6.QtWidgets import QApplication; app = QApplication([])"
+              rpm -V open40vpn
+              rpm -e open40vpn
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rocky-${{ matrix.major }}-rpm
+          path: |
+            dist/*.rpm
+            dist/*.rpm.sha256
+          if-no-files-found: error
