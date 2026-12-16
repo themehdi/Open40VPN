@@ -158,7 +158,8 @@ def test_profiles_page_has_backup_restore_and_export_warning(
     assert "Saved IPsec PSKs and XAuth passwords are stored securely" in text
     assert "SSL passwords, SAML tokens, cookies, and session secrets" in text
     assert "never stored" in text
-    assert "Import and Export transfer profiles without saved credentials" in text
+    assert "Import supports Open40VPN encrypted XML PSKs" in text
+    assert "Export excludes credentials" in text
     assert "including saved IPsec PSKs and XAuth passwords" in text
     assert "Restore recovers them from an encrypted backup" in text
     restore = page.findChild(QPushButton, "emptyRestoreProfilesButton")
