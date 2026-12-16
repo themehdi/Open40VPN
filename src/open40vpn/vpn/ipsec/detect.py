@@ -10,6 +10,7 @@ from pathlib import Path
 APPROVED_CHARON_PATHS: tuple[str, ...] = (
     "/usr/lib/ipsec/charon",
     "/usr/libexec/ipsec/charon",
+    "/usr/libexec/strongswan/charon",
 )
 APPROVED_SWANCTL_PATHS: tuple[str, ...] = (
     "/usr/sbin/swanctl",
