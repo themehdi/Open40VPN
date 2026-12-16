@@ -12,12 +12,12 @@ emerge --info
 # Scope configuration to this container; do not edit user host USE settings.
 mkdir -p /etc/portage/package.use
 cat > /etc/portage/package.use/open40vpn-ci <<'FLAGS'
-net-vpn/strongswan eap openssl curl strongswan_plugins_vici
+net-vpn/strongswan eap openssl curl strongswan_plugins_vici -non-root
 dev-python/pyside gui network widgets dbus
 FLAGS
 # First validate the native VPN dependencies and prepare authenticated Gentoo source.
 emerge --oneshot --verbose --getbinpkg --autounmask=n \
-  'net-vpn/strongswan[eap,openssl,strongswan_plugins_vici]' \
+  'net-vpn/strongswan[eap,openssl,curl,strongswan_plugins_vici,-non-root]' \
   '>=net-vpn/openfortivpn-1.24.1' net-dialup/ppp
 cpv="$(portageq best_version / net-vpn/strongswan)"
 [[ "$cpv" == net-vpn/strongswan-* ]]
@@ -62,3 +62,5 @@ emerge --pretend --verbose --autounmask=n --oneshot \
 # Embedded WebEngine is optional; print the dependency plan as diagnostic evidence.
 emerge --pretend --verbose --oneshot '>=dev-python/pyside-6.6[webengine]' || true
 echo "Gentoo native VPN ABI and baseline GUI dependency preflight passed."
+
+bash /work/scripts/test-gentoo-package.sh "$src" "$libdir"

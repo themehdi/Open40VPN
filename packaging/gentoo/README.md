@@ -1,31 +1,43 @@
-# Gentoo Linux development (not installable yet)
+# Experimental Gentoo Linux native package
 
-The first experimental target is Gentoo amd64 with glibc and a desktop
-systemd profile. This aligns with Open40VPN's current systemd-resolved DNS
-integration. OpenRC and musl need separate validation.
+Initial target: Gentoo amd64 with a glibc desktop systemd profile. OpenRC
+and musl are not supported yet. The preflight passed; the first full
+Portage package build and install/unmerge workflow is under validation.
 
-The Gentoo preflight workflow uses the official Gentoo stage3 desktop image
-and Portage snapshot. It installs native strongSwan and openfortivpn, resolves
-the GUI dependency graph, builds the application's native compatibility
-plugin against the exact Portage-prepared and patched source, and verifies its
-runtime symbols. No system VPN daemon is started.
+The CI workflow uses the official Gentoo desktop stage3 and Portage snapshot.
+It prepares strongSwan source using Portage's Manifest verification and
+distro patches, generates an isolated local overlay, and compiles the native
+compatibility plugin against the installed exact strongSwan version.
+The ebuild uses Portage-managed PySide, Python, cryptography and keyring,
+rather than a bundled wheel environment. Openfortivpn is the native package,
+accessed via the package-owned private symlink. The root helper uses the
+selected system Python interpreter in isolated mode.
 
-Official package names:
-- net-vpn/strongswan (EAP, OpenSSL and VICI support)
-- net-vpn/openfortivpn
-- dev-python/pyside
-- dev-python/cryptography and dev-python/keyring
-- net-dialup/ppp, sys-auth/polkit, sys-apps/iproute2, x11-misc/xdg-utils
+The first package requires the strongSwan EAP, OpenSSL, curl and VICI USE
+flags and root-capable private charon (`-non-root`). It does not start,
+disable or configure system VPN services. A pre-existing strongSwan instance
+with different USE flags needs explicit review before installing. Never
+replace or rebuild an existing production IPsec service automatically.
 
-The workflow is an initial compatibility gate, **not** a distributable
-Open40VPN package. Once it passes, the next step is a native Portage overlay
-with an ebuild, native package diagnostics, helper/desktop/polkit integration,
-install/upgrade/uninstall tests and then a graphical VM live VPN test.
-Do not install a Fedora or Rocky RPM, or an Ubuntu/Debian DEB, on Gentoo.
-Do not change a production Gentoo profile or USE flags to run this CI script.
+The ebuild has optional `gnome` and `webengine` USE flags. GNOME enables the
+native AppIndicator extension; it still requires per-user activation:
+
+    gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+
+Embedded SAML requires the WebEngine flag; the initial CI tests basic
+GUI and external-browser support dependencies. Live SAML VPN and embedded
+WebEngine functionality still need testing.
+
+The scripts in this directory and the Gentoo CI scripts are development
+fixtures, not user installation commands. They modify a disposable
+CI container and must not be run on a production system. A standalone
+install/uninstall path with explicit USE and repository consent, ABI
+upgrade/rebuild handling and safe removal guards is planned after CI
+validation. Do not install a Fedora/Rocky RPM or Ubuntu/Debian DEB on Gentoo.
 
 References:
 - https://github.com/gentoo/gentoo-docker-images
 - https://packages.gentoo.org/packages/net-vpn/strongswan
 - https://packages.gentoo.org/packages/net-vpn/openfortivpn
 - https://packages.gentoo.org/packages/dev-python/pyside
+- https://packages.gentoo.org/packages/gnome-extra/gnome-shell-extension-appindicator

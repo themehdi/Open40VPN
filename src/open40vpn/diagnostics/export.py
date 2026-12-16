@@ -69,7 +69,7 @@ def format_environment_section(
     leftover = inspect_owned_ipsec_state()
     components = collect_component_versions(helper_detected=helper_detected)
     package = installed_package_version() or "not detected"
-    native = "RPM" if package_format() == "rpm" else "Debian"
+    native = {"rpm": "RPM", "portage": "Portage"}.get(package_format(), "Debian")
     strongswan = strongswan_version or components.strongswan
     swanctl = components.swanctl
     ssl_version = openfortivpn_version or components.openfortivpn

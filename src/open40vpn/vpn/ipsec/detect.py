@@ -11,6 +11,7 @@ APPROVED_CHARON_PATHS: tuple[str, ...] = (
     "/usr/lib/ipsec/charon",
     "/usr/libexec/ipsec/charon",
     "/usr/libexec/strongswan/charon",
+    "/usr/lib64/ipsec/charon",
 )
 APPROVED_SWANCTL_PATHS: tuple[str, ...] = (
     "/usr/sbin/swanctl",
