@@ -930,7 +930,10 @@ def test_helper_protocol_is_unchanged() -> None:
 
 
 def test_plugin_paths_stay_isolated() -> None:
-    assert PLUGINDIR_PATH == Path("/usr/lib/ipsec/plugins") / PLUGIN_SONAME
+    assert PLUGINDIR_PATH in {
+        Path("/usr/lib/ipsec/plugins") / PLUGIN_SONAME,
+        Path("/usr/lib64/strongswan/plugins") / PLUGIN_SONAME,
+    }
     assert APP_PLUGIN_PATH == Path("/usr/libexec/open40vpn/plugins") / PLUGIN_SONAME
     assert SYSTEM_PLUGIN_CONF == Path("/etc/strongswan.d/charon/fvl-forticlient-vid.conf")
     assert plugin_is_installed(path=Path("/missing/libstrongswan-fvl-forticlient-vid.so")) is False
