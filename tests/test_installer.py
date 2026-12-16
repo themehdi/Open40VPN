@@ -35,3 +35,17 @@ def test_debian_does_not_require_experimental_opt_in() -> None:
     ubuntu = script.split("  ubuntu-26.04)", 1)[1].split(";;", 1)[0]
     assert "EXPERIMENTAL" not in debian
     assert "((EXPERIMENTAL))" in ubuntu
+
+
+def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    fedora = script.split("# Fedora never changes", 1)[1].split("apt=(sudo apt-get", 1)[0]
+    assert "scripts/fedora-build-deps.sh" in fedora
+    assert "scripts/build-rpm.sh" in fedora
+    assert 'sudo dnf -y install "$RPM"' in fedora
+    assert "RPM checksum mismatch" in fedora
+    assert "RPM needs a different strongSwan version" in fedora
+    assert fedora.index("sudo pgrep") < fedora.index("sudo dnf")
+    assert fedora.index("UDP 500/4500 are occupied") < fedora.index("sudo dnf")
+    assert "systemctl disable" not in fedora
+    assert "--allowerasing" not in fedora

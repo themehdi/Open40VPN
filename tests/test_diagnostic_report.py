@@ -66,8 +66,8 @@ def test_report_contains_summary_and_statuses() -> None:
     )
     assert text.startswith("Open40VPN Diagnostic Report")
     assert "Application: 0.9.0" in text
-    assert "Helper protocol expected: 0.8.0" in text
-    assert "Helper protocol detected: 0.7.0" in text
+    assert "Helper version expected: 0.8.0" in text
+    assert "Helper version detected: 0.7.0" in text
     assert "Helper path: /usr/libexec/open40vpn/vpn-helper" in text
     assert "Name: Office" in text
     assert "Gateway: vpn.example.com" in text

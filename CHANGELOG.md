@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.6.0] - 2026-12-16
+
+- Add native Fedora 44 x86_64 RPM packages and one-command source installation and removal.
+- Detect RPM installation, helper version/protocol, strongSwan and swanctl in About and Diagnostics.
+- Include conditional GNOME AppIndicator tray support through RPM dependencies.
+- Build and verify Fedora RPMs alongside the existing Ubuntu and Debian release packages.
+- Preserve existing profiles and credentials during package upgrades and removal.
+
 ## [2.5.5] - 2026-12-15
 
 - Add password-protected XML PSK import using AES-256-GCM and Argon2id.

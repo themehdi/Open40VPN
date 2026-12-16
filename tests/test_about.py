@@ -53,7 +53,7 @@ def test_about_page_metadata(qapp) -> None:
     assert page._helper_expected.text().startswith("Helper expected:")
     assert page._helper_detected.text().startswith("Helper detected:")
     assert page._protocol.text() == "Protocol: 1"
-    assert page._debian.text().startswith("Debian package:")
+    assert page._debian.text().startswith(("Debian package:", "RPM package:"))
     assert page._install_method.text().startswith("Install method:")
     assert page._python.text().startswith("Python:")
     assert page._qt.text().startswith("Qt:")

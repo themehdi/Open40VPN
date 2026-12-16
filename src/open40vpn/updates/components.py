@@ -10,9 +10,12 @@ from pathlib import Path
 
 from open40vpn import __version__
 from open40vpn.diagnostics.platform_info import (
+    installed_helper_hello,
+    installed_strongswan_version,
+    installed_swanctl_version,
     packaged_openfortivpn_version,
-    query_dpkg_version,
 )
+from open40vpn.helper.handshake import is_valid_helper_version
 from open40vpn.helper.protocol import HELPER_VERSION, PACKAGE_OPENFORTIVPN_PATH
 
 
@@ -30,10 +33,11 @@ class ComponentVersions:
     openfortivpn_path: str
     strongswan: str
     swanctl: str
+    protocol_detected: int | None = None
 
 
 def collect_component_versions(*, helper_detected: str | None = None) -> ComponentVersions:
-    """Gather local versions without probing the helper (no pkexec)."""
+    """Gather actual local versions with safe, unprivileged version queries."""
     qt = ""
     pyside = ""
     try:
@@ -47,16 +51,18 @@ def collect_component_versions(*, helper_detected: str | None = None) -> Compone
         pyside = ""
     of_path = PACKAGE_OPENFORTIVPN_PATH if Path(PACKAGE_OPENFORTIVPN_PATH).is_file() else ""
     of_version = packaged_openfortivpn_version() if of_path else ""
-    detected = (helper_detected or "").strip() or "not detected"
+    hello = installed_helper_hello()
+    detected = helper_detected if is_valid_helper_version(helper_detected) else hello.helper_version
     return ComponentVersions(
         application=__version__,
         helper_expected=HELPER_VERSION,
-        helper_detected=detected,
+        helper_detected=detected or "not detected",
         python=platform.python_version() or sys.version.split()[0],
         qt=qt or "not detected",
         pyside=pyside or "not detected",
         openfortivpn=of_version or "not detected",
         openfortivpn_path=of_path or "not detected",
-        strongswan=query_dpkg_version("strongswan") or "not detected",
-        swanctl=query_dpkg_version("strongswan-swanctl") or "not detected",
+        strongswan=installed_strongswan_version() or "not detected",
+        swanctl=installed_swanctl_version() or "not detected",
+        protocol_detected=hello.protocol_version,
     )

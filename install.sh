@@ -8,31 +8,34 @@ unset VIRTUAL_ENV PYTHONPATH PYTHONHOME
 REPO=https://github.com/themehdi/Open40VPN.git
 ALLOW_DISABLE=0
 DEB=""
+RPM=""
 EXPERIMENTAL=0
 ENABLE_RESOLVED=0
 REVISION=""
 die() { printf "Error: %s\n" "$*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
-Usage: bash open40vpn-install.sh [--source | --deb PATH] [--experimental]
+Usage: bash open40vpn-install.sh [--source | --deb PATH | --rpm PATH] [--experimental]
        [--disable-idle-strongswan] [--enable-resolved]
-Build locally on Ubuntu 24.04 and Debian 13 amd64; Ubuntu 26.04 is experimental.
+Build locally on Ubuntu 24.04, Debian 13 and Fedora 44 x86_64; Ubuntu 26.04 is experimental.
 --source                    Build for the detected distribution (default).
 --revision SHA              Build an exact Git commit instead of main.
 --deb PATH                  Use a trusted matching Ubuntu 24.04 package only.
+--rpm PATH                  Use a trusted matching Fedora 44 RPM instead of building.
 --experimental              Allow unvalidated Ubuntu 26.04 builds.
 --enable-resolved           Consent to installing systemd-resolved if missing.
 --disable-idle-strongswan   Consent to disable an empty, idle system daemon.
-Without this flag the installer asks before disabling the system service.
+These DNS/service flags apply only to Debian-based targets. Fedora leaves system services unchanged.
 EOF
 }
 while (($#)); do
   case "$1" in
-    --source) DEB=""; shift ;;
+    --source) DEB=""; RPM=""; shift ;;
     --revision) (($# >= 2)) || die "Missing revision"; REVISION="$2"; shift 2 ;;
     --experimental) EXPERIMENTAL=1; shift ;;
     --enable-resolved) ENABLE_RESOLVED=1; shift ;;
     --deb) (($# >= 2)) || die "Missing package path"; DEB="$(realpath "$2")"; shift 2 ;;
+    --rpm) (($# >= 2)) || die "Missing package path"; RPM="$(realpath "$2")"; shift 2 ;;
     --disable-idle-strongswan) ALLOW_DISABLE=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown option: $1" ;;
@@ -54,12 +57,20 @@ case "$TARGET" in
     [[ -z $DEB ]] || die "Prebuilt Debian packages are restricted to Ubuntu 24.04."
     echo "WARNING: $TARGET is experimental; clean installer and broader VPN validation are pending."
     ;;
-  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, and experimental Ubuntu 26.04." ;;
+  fedora-44) [[ -z $DEB ]] || die "Use --rpm for Fedora 44." ;;
+  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, and experimental Ubuntu 26.04." ;;
 esac
 echo "Detected target: $TARGET"
-[[ $(dpkg --print-architecture) == amd64 ]] || die "amd64 is required."
+if [[ $TARGET == fedora-44 ]]; then
+  [[ $(uname -m) == x86_64 ]] || die "x86_64 is required."
+else
+  [[ -z $RPM ]] || die "--rpm requires Fedora 44."
+  [[ $(dpkg --print-architecture) == amd64 ]] || die "amd64 is required."
+fi
 command -v sudo >/dev/null || die "sudo is required."
 if [[ -n $DEB && ! -f $DEB ]]; then die "Package not found: $DEB"; fi
+if [[ -n $RPM && ! -f $RPM ]]; then die "Package not found: $RPM"; fi
+[[ -z $RPM || -z $REVISION ]] || die "--revision applies to source builds."
 if pgrep -f "python[^ ]* -m open40vpn|/usr/libexec/open40vpn/vpn-helper" >/dev/null; then
   die "Disconnect and close Open40VPN before installing."
 fi
@@ -73,6 +84,92 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+checkout_source() {
+  if [[ -n $REVISION ]]; then
+    git init -q "$WORK/source"
+    git -C "$WORK/source" fetch --depth 1 "$REPO" "$REVISION"
+    git -C "$WORK/source" checkout --detach FETCH_HEAD
+    [[ "$(git -C "$WORK/source" rev-parse HEAD)" == "$REVISION" ]] || die "Revision mismatch."
+  else
+    git clone --depth 1 --branch main "$REPO" "$WORK/source"
+  fi
+  cd "$WORK/source"
+  echo "Source revision: $(git rev-parse HEAD)"
+}
+
+if [[ $TARGET == fedora-44 ]]; then
+  # Fedora never changes system resolver configuration or stops VPN daemons.
+  pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
+  if pids=$(sudo pgrep -A -f "$pattern"); then
+    die "Open40VPN is running (PID(s): $(tr '\n' ' ' <<<"$pids")). Disconnect and quit it on every desktop before installing."
+  else
+    rc=$?
+    ((rc == 1)) || die "Could not check running processes."
+  fi
+  # Even when the GUI has crashed, a private daemon or DNS/route journal may
+  # remain. Recovery must happen while the privileged helper is installed.
+  for path in /run/charon.fvl.conf /run/charon.fvl.pid \
+      /run/charon.fvl.vici /run/charon.fvl.dns /run/charon.fvl.gwroute \
+      /run/charon.fvl.license-info /run/openfortivpn.fvl.dns \
+      /run/openfortivpn.fvl.lan-dns /etc/swanctl/open40vpn; do
+    if sudo test -e "$path" || sudo test -L "$path"; then
+      die "Private VPN runtime state remains at $path. Use the application's diagnostics/recovery and disconnect before retrying."
+    fi
+  done
+  if sudo test -d /usr/lib/open40vpn/dev-src ||
+     sudo test -e /usr/libexec/open40vpn/vpn-helper.released; then
+    die "Development helper artifacts detected. Review the development helper restoration procedure before installing the package."
+  fi
+  plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+  if [[ -e $plugin || -L $plugin ]]; then
+    [[ "$(rpm -qf --qf '%{NAME}' "$plugin" 2>/dev/null)" == open40vpn ]] ||
+      die "A different installation owns the native VPN plugin."
+  fi
+  if command -v ss >/dev/null; then
+    ports="$(sudo ss -Hlunp '( sport = :500 or sport = :4500 )')"
+    [[ -z $ports ]] || die "UDP 500/4500 are occupied. Review existing VPN services before installing."
+  elif rpm -q strongswan >/dev/null 2>&1; then
+    die "Cannot check existing IKE sockets; install iproute first."
+  fi
+  if [[ -z $RPM ]]; then
+    echo "[1/3] Installing Fedora build prerequisites"
+    sudo dnf -y install ca-certificates git
+    checkout_source
+    bash scripts/fedora-build-deps.sh
+    echo "[2/3] Building Fedora RPM against native strongSwan"
+    bash scripts/build-rpm.sh
+    version="$(python3 scripts/check-version-consistency.py | awk '$1=="application"{print $2}')"
+    RPM="$PWD/dist/open40vpn-$version-1.fc44.x86_64.rpm"
+  else
+    echo "Using trusted local Fedora RPM: $RPM"
+    version="$(rpm -qp --qf '%{VERSION}' "$RPM")"
+  fi
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Invalid package version."
+  expected="open40vpn-$version-1.fc44.x86_64.rpm"
+  [[ "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$RPM")" == "$expected" ]] ||
+    die "Not a Fedora 44 x86_64 release RPM."
+  if [[ -f "$RPM.sha256" ]]; then
+    digest="$(sha256sum "$RPM" | cut -d ' ' -f1)"
+    [[ "$digest" == "$(awk 'NR==1{print $1}' "$RPM.sha256")" ]] || die "RPM checksum mismatch."
+  fi
+  # Do not change the installed native ABI to fit a prebuilt package.
+  if rpm -q strongswan >/dev/null 2>&1; then
+    ss_evr="$(rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}' strongswan)"
+    rpm -qpR "$RPM" | grep -Fx -e "strongswan = $ss_evr" -e "strongswan = ${ss_evr#0:}" >/dev/null ||
+      die "RPM needs a different strongSwan version. Build locally with --source."
+  fi
+  echo "[3/3] Installing Fedora RPM and runtime dependencies"
+  sudo dnf -y install "$RPM"
+  rpm -q open40vpn
+  /usr/libexec/open40vpn/vpn-helper --version
+  if ! systemctl is-active --quiet systemd-resolved; then
+    echo "Note: systemd-resolved is not active. Review your resolver before connecting." >&2
+  fi
+  echo "Launch open40vpn as your regular desktop user."
+  echo "Existing profiles and credentials are preserved."
+  exit 0
+fi
+
 apt=(sudo apt-get -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 -o Acquire::http::No-Cache=true -o Acquire::https::No-Cache=true)
 # Do not let APT replace an existing system VPN daemon implicitly.
 if [[ "$(dpkg-query -W -f='${db:Status-Status}' charon-systemd 2>/dev/null || true)" == installed ]]; then
@@ -88,16 +185,7 @@ fi
 echo "[1/5] Refreshing APT and installing prerequisites"
 "${apt[@]}" -o APT::Update::Error-Mode=any update
 "${apt[@]}" --no-remove install -y ca-certificates git python3 iproute2 apparmor xdg-utils gnome-keyring
-if [[ -n $REVISION ]]; then
-  git init -q "$WORK/source"
-  git -C "$WORK/source" fetch --depth 1 "$REPO" "$REVISION"
-  git -C "$WORK/source" checkout --detach FETCH_HEAD
-  [[ "$(git -C "$WORK/source" rev-parse HEAD)" == "$REVISION" ]] || die "Revision mismatch."
-else
-  git clone --depth 1 --branch main "$REPO" "$WORK/source"
-fi
-cd "$WORK/source"
-echo "Source revision: $(git rev-parse HEAD)"
+checkout_source
 echo "[2/5] Preparing Debian package"
 if [[ -z $DEB ]]; then
   "${apt[@]}" --no-remove install -y build-essential binutils dpkg-dev pkg-config autoconf automake \
