@@ -9,8 +9,8 @@ set -euxo pipefail
 bash scripts/rocky-enable-repos.sh
 bash scripts/rocky-build-deps.sh
 dnf -y install sudo
-# Weak dependencies may not be available from EPEL on every Rocky release.
-dnf -q repoquery --available gnome-shell-extension-appindicator || true
+# GNOME tray support must be available on both supported Rocky majors.
+dnf -q repoquery --available gnome-shell-extension-appindicator | grep -F gnome-shell-extension-appindicator
 getent group "$BUILD_GID" >/dev/null || groupadd -g "$BUILD_GID" builder
 useradd -m -u "$BUILD_UID" -g "$BUILD_GID" -s /bin/bash builder
 printf 'builder ALL=(root) NOPASSWD: ALL\n' > /etc/sudoers.d/open40vpn-ci
@@ -26,15 +26,25 @@ runuser -u builder -- bash -euxo pipefail -c '
   bash scripts/build-rpm.sh
 '
 version="$(/usr/bin/python3.12 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-name="open40vpn-$version-0.1.rpmtest.el$MAJOR.x86_64.rpm"
+name="open40vpn-$version-0.2.rpmtest.el$MAJOR.x86_64.rpm"
 rpmfile="$PWD/dist/$name"
 test -s "$rpmfile"
 (cd dist && sha256sum -c "$name.sha256")
 rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\n' "$rpmfile" | grep -Fx "$name"
 rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
-rpm -qp --recommends "$rpmfile" | grep -F 'gnome-shell-extension-appindicator if gnome-shell'
-runuser -u builder -- bash install.sh --experimental --rpm "$rpmfile"
-rpm -q open40vpn
+rpm -qp --requires "$rpmfile" | grep -F 'gnome-shell-extension-appindicator if gnome-shell'
+# Prove DNF installs the extension even with weak dependencies disabled.
+# This is a disposable container, not a real GNOME login session.
+dnf -y --setopt=install_weak_deps=False install gnome-shell
+if rpm -q gnome-shell-extension-appindicator; then
+  echo "Tray extension unexpectedly installed before Open40VPN" >&2
+  exit 1
+fi
+dnf config-manager --save --setopt=install_weak_deps=False
+runuser -u builder -- bash install.sh --experimental --rpm "$rpmfile" | tee /tmp/open40vpn-install.log
+grep -F 'gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com' /tmp/open40vpn-install.log
+rpm -q open40vpn gnome-shell-extension-appindicator
+rpm -ql gnome-shell-extension-appindicator | grep -Fx /usr/share/gnome-shell/extensions/appindicatorsupport@rgcjonas.gmail.com/metadata.json
 runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 touch /run/charon.fvl.dns

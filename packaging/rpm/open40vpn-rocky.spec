@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^/usr/lib/open40vpn/venv/.*$
 Name: open40vpn
 Version: %{app_version}
-Release: 0.1.rpmtest.el%{rocky_major}
+Release: 0.2.rpmtest.el%{rocky_major}
 Summary: Native Linux desktop GUI client for FortiGate SSL VPN and IPsec
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
@@ -19,7 +19,7 @@ Requires: libxkbcommon, libxkbcommon-x11, libX11, libX11-xcb, libXext, libXrende
 Requires: alsa-lib, atk, at-spi2-atk, at-spi2-core, cups-libs, libdrm, nspr, nss, pango
 Requires: pulseaudio-libs, libXcomposite, libXdamage, libXfixes, libXrandr, libXScrnSaver
 Requires: libXtst, libxkbfile, libxshmfence, libstdc++, libgcc
-Recommends: (gnome-shell-extension-appindicator if gnome-shell)
+Requires: (gnome-shell-extension-appindicator if gnome-shell)
 %description
 Independent desktop VPN client with a private privileged helper, SSL VPN
 using bundled openfortivpn and IPsec using the distro strongSwan.

@@ -68,7 +68,7 @@ case "$TARGET" in
   rocky-9|rocky-9.*|rocky-10|rocky-10.*)
     ((EXPERIMENTAL)) || die "Experimental target $TARGET: rerun with --experimental."
     [[ -z $DEB ]] || die "Use --rpm for Rocky Linux."
-    RPM_RELEASE="0.1.rpmtest.el${VERSION_ID%%.*}"
+    RPM_RELEASE="0.2.rpmtest.el${VERSION_ID%%.*}"
     SYSTEM_PYTHON=/usr/bin/python3.12
     ;;
 
@@ -205,6 +205,12 @@ if [[ -n ${RPM_RELEASE:-} ]]; then
   /usr/libexec/open40vpn/vpn-helper --version
   if ! systemctl is-active --quiet systemd-resolved; then
     echo "Note: systemd-resolved is not active. Review your resolver before connecting." >&2
+  fi
+  if [[ "$ID" == rocky ]] && rpm -q gnome-shell >/dev/null 2>&1; then
+    echo "GNOME system tray: log out and back in after first installing the extension."
+    echo "As your regular desktop user (without sudo), run:"
+    echo "  gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"
+    echo "Restart Open40VPN, then select Settings > Close button behavior > Minimize to system tray."
   fi
   echo "Launch open40vpn as your regular desktop user."
   echo "Existing profiles and credentials are preserved."
