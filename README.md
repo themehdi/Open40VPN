@@ -19,8 +19,8 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - [Features](#features)
 - [Compatibility](#compatibility)
 - [Installation](#installation)
-  - [Install the prebuilt `.deb` package (recommended)](#install-the-prebuilt-deb-package-recommended)
   - [One-command source installation](#one-command-source-installation)
+  - [Install the prebuilt `.deb` package](#install-the-prebuilt-deb-package)
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
 - [Getting started](#getting-started)
@@ -69,7 +69,32 @@ Compatibility depends on FortiOS, gateway configuration, identity provider polic
 
 ## Installation
 
-### Install the prebuilt `.deb` package (recommended)
+### One-command source installation
+
+**Recommended installation method — Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13 (amd64).**
+
+The source installer handles build and runtime dependencies, distribution-specific prerequisites, and VPN/DNS preflight checks automatically.
+
+Run the same command on any listed distribution from a regular desktop terminal with curl installed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-resolved --disable-idle-strongswan
+```
+
+Review [install.sh](install.sh) before executing downloaded code with sudo access.
+The installer automatically detects the distribution, selects native Python and matching strongSwan source, waits for APT locks, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
+
+Ubuntu 24.04 and Debian 13 are target distributions; this renamed source snapshot requires fresh installation and live VPN validation. Ubuntu 26.04 remains experimental and is the only target requiring `--experimental`. Do not reuse a package across distributions.
+
+The flags authorize the experimental Ubuntu 26.04 target, installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
+
+Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
+
+To skip compilation with an existing trusted package matching your distribution, use
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 example).
+The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
+
+### Install the prebuilt `.deb` package
 
 Open40VPN v2.5.4 provides separate amd64 packages built and tested by GitHub Actions for Ubuntu 24.04 LTS, Debian 13, and Ubuntu 26.04 LTS. No local compilation is needed. Download the package for your exact distribution from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.5.4); do not install a package built for another distribution.
 
@@ -111,29 +136,6 @@ open40vpn
 ```
 
 For an existing Open40VPN installation, use the same commands to upgrade, or select **About → Software Updates → Stable releases** in the GUI. Disconnect and quit the app before upgrading. See [Releases](https://github.com/themehdi/Open40VPN/releases/latest) for newer packages.
-
-### One-command source installation
-
-**Ubuntu 24.04 LTS, Ubuntu 26.04 LTS, Debian 13 — amd64.**
-
-Run the same command on any listed distribution from a regular desktop terminal with curl installed:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-resolved --disable-idle-strongswan
-```
-
-Review [install.sh](install.sh) before executing downloaded code with sudo access.
-The installer automatically detects the distribution, selects native Python and matching strongSwan source, waits for APT locks, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
-
-Ubuntu 24.04 and Debian 13 are target distributions; this renamed source snapshot requires fresh installation and live VPN validation. Ubuntu 26.04 remains experimental and is the only target requiring `--experimental`. Do not reuse a package across distributions.
-
-The flags authorize the experimental Ubuntu 26.04 target, installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
-
-Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
-
-To skip compilation with an existing trusted package matching your distribution, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.5.4-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 example).
-The packaged build includes Qt WebEngine for optional embedded SAML. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 ## Uninstall
 
