@@ -28,9 +28,7 @@ def _key(password: str | None, salt: bytes) -> bytes:
     data = password.encode("utf-8")
     if len(data) > _MAX_PASSWORD_BYTES:
         raise XmlPskError("Import password is too long.")
-    return Argon2id(
-        salt=salt, length=32, iterations=3, lanes=4, memory_cost=65536
-    ).derive(data)
+    return Argon2id(salt=salt, length=32, iterations=3, lanes=4, memory_cost=65536).derive(data)
 
 
 def _validate_psk(psk: str) -> bytes:
