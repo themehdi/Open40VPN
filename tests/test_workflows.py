@@ -41,7 +41,7 @@ def test_ci_stays_on_python_3_10_and_3_12() -> None:
     assert "contents: read" in text
 
 
-def test_release_workflow_builds_candidates_and_publishes_only_tags() -> None:
+def test_release_workflow_builds_candidates_and_gates_publication() -> None:
     text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     assert "pull_request" not in text
     assert "tags:" in text
@@ -68,6 +68,15 @@ def test_release_workflow_builds_candidates_and_publishes_only_tags() -> None:
     assert "open40vpn-${TAG#v}-1.el$major.x86_64.rpm" in publish
     assert "bash scripts/run-gentoo-ci.sh" in text
     assert "github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'" in publish
+    assert "startsWith(github.ref, 'refs/heads/publish/v')" in publish
+    assert "commits/main" in publish
+    assert "gh release create" in publish
+    assert "--verify-tag --draft" in publish
+    assert 'test "$actual" = "$expected"' in publish
+    assert "gh release edit" in publish
+    verify = publish.index("Verify complete release set")
+    create = publish.index("Create immutable release tag")
+    assert verify < create
     assert "open40vpn-${TAG#v}-1.fc44.x86_64.rpm" in publish
 
 

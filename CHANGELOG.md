@@ -6,6 +6,7 @@
 - Add experimental Gentoo amd64 glibc/systemd Portage source installation and package-only removal.
 - Detect Portage packages, helper and native VPN components in About and Diagnostics.
 - Keep native strongSwan ABI checks and preserve user profiles during upgrades and removal.
+- Ubuntu 26.04 LTS verified on a desktop VM and no longer requires the experimental installation flag.
 - Rocky 9 verified on a desktop VM; Rocky 10 verified in CI. Gentoo CI validation is not live VPN validation.
 
 ## [2.6.0] - 2026-12-16

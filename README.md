@@ -10,7 +10,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 
 [Releases](https://github.com/themehdi/Open40VPN/releases) · [Issues](https://github.com/themehdi/Open40VPN/issues)
 
-> **Development status:** The latest enhancements on main are experimental and require runtime and live FortiGate validation before production use.
+> **Development status:** Ubuntu 24.04/26.04, Debian 13, Fedora 44 and Rocky 9 have been tested on Linux desktops. Rocky 10 is CI-verified; Gentoo and selected new features remain experimental. Compatibility depends on gateway configuration and identity policy.
 
 **Quick links:** [Install](#installation) · [**Uninstall**](#uninstall) · [Build from source](#build-from-source) · [Releases](https://github.com/themehdi/Open40VPN/releases)
 
@@ -56,8 +56,8 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | Platform or feature | Status |
 | --- | --- |
 | Ubuntu 24.04 LTS amd64 | Primary target |
-| Debian 13 amd64 | Release packages built and tested by GitHub Actions; live VPN validation ongoing |
-| Ubuntu 26.04 LTS amd64 | Experimental package and source builds; not live validated |
+| Debian 13 amd64 | Verified: release packages and desktop VPN testing |
+| Ubuntu 26.04 LTS amd64 | Verified: native package builds and successful desktop VPN test |
 | Fedora 44 x86_64 | Native RPM; desktop XML import, IPsec and GNOME tray tested |
 | Rocky Linux 9 x86_64 | Verified: native RPM, desktop IPsec, XML import and tray |
 | Rocky Linux 10 x86_64 | Verified: native RPM build, install, component diagnostics and removal in CI |
@@ -83,15 +83,15 @@ The source installer handles build and runtime dependencies, distribution-specif
 Run this command on Ubuntu, Debian and Fedora from a regular desktop terminal with curl installed:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-resolved --disable-idle-strongswan
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --enable-resolved --disable-idle-strongswan
 ```
 
 Review [install.sh](install.sh) before executing downloaded code with sudo access.
 The installer automatically detects the distribution, selects native Python and matching strongSwan source, uses APT, DNF or Portage as appropriate, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required.
 
-Ubuntu 24.04 and Debian 13 are target distributions; live VPN validation remains ongoing. Ubuntu 26.04 and Gentoo remain experimental and require `--experimental`. Do not reuse a package across distributions.
+Ubuntu 24.04, Ubuntu 26.04 and Debian 13 are desktop-tested targets. Only Gentoo requires `--experimental`. Do not reuse a package across distributions.
 
-On Ubuntu/Debian, the flags authorize the experimental Ubuntu 26.04 target, installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
+On Ubuntu/Debian, the flags authorize installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. Restore a disabled starter service with `sudo systemctl enable --now strongswan-starter.service`.
 
 On Fedora 44 the same command installs build/runtime dependencies through DNF and compiles the compatibility plugin against the exact installed strongSwan source RPM. No DNS configuration or system VPN service is modified; if existing IKE listeners are detected, installation stops. Fedora requires no experimental flag, and the Debian-specific DNS/service flags are ignored. For Fedora only, this shorter command is equivalent:
 
@@ -143,7 +143,7 @@ wget -O open40vpn_2.7.0-1_debian-13_amd64.deb https://github.com/themehdi/Open40
   sudo apt-get --no-remove install ./open40vpn_2.7.0-1_debian-13_amd64.deb
 ```
 
-#### Ubuntu 26.04 LTS (experimental)
+#### Ubuntu 26.04 LTS
 
 ```bash
 wget -O open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb https://github.com/themehdi/Open40VPN/releases/download/v2.7.0/open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb && \
@@ -152,7 +152,7 @@ wget -O open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb https://github.com/themehdi/Ope
   sudo apt-get --no-remove install ./open40vpn_2.7.0-1_ubuntu-26.04_amd64.deb
 ```
 
-The checksum must pass before APT runs. Ubuntu 26.04 remains experimental pending live VPN validation. A successful package build is not a guarantee of compatibility with every VPN gateway or authentication policy.
+The checksum must pass before APT runs. Ubuntu 26.04 has passed desktop VPN testing. A successful package build is not a guarantee of compatibility with every VPN gateway or authentication policy.
 
 After installation, launch the application from your desktop menu or run:
 
@@ -223,7 +223,7 @@ Gentoo uses a locally generated Portage ebuild and native system packages, not a
 
 ## Build from source
 
-For developers who prefer to build manually rather than use the one-command installer. Build on the target distribution itself (x86_64). Ubuntu 26.04 remains experimental.
+For developers who prefer to build manually rather than use the one-command installer. Build on the target distribution itself (x86_64). Ubuntu 26.04 is a verified target.
 
 **Fedora 44:** See [Fedora RPM build instructions](packaging/rpm/README.md). The APT commands below are only for Ubuntu and Debian.
 
@@ -236,7 +236,7 @@ sudo apt update
 sudo apt-get --no-remove install python3.12 python3.12-venv libglib2.0-0
 ```
 
-**Ubuntu 26.04 LTS — Python 3.14 (experimental)**
+**Ubuntu 26.04 LTS — Python 3.14**
 
 ```bash
 sudo apt update
@@ -334,7 +334,7 @@ See [development instructions](docs/en/development.md) and [packaging instructio
 
 ## Software updates
 
-Stable release assets use `open40vpn_<version>-1_<distribution>_amd64.deb`, where the distribution is `ubuntu-24.04`, `debian-13`, or `ubuntu-26.04`. Each package is built against the corresponding distro's Python and strongSwan ABI. The unsuffixed legacy package, where available, is Ubuntu 24.04 only. Ubuntu 26.04 remains experimental pending live VPN validation.
+Stable release assets use `open40vpn_<version>-1_<distribution>_amd64.deb`, where the distribution is `ubuntu-24.04`, `debian-13`, or `ubuntu-26.04`. Each package is built against the corresponding distro's Python and strongSwan ABI. The unsuffixed legacy package, where available, is Ubuntu 24.04 only. Ubuntu 26.04 has passed desktop VPN testing.
 
 
 On Ubuntu and Debian packaged installations, in About, select **Stable releases** or **Development (main)**, click **Check for updates**, then **Download & Install Update** when available. The packaged desktop app closes after confirmation and launches a separate terminal for administrator authorization and progress. It refuses active VPN state and upgrades in place without deleting profiles. Development builds compile the exact detected Git commit; stable updates require a matching distribution package and GitHub SHA-256 digest. No binary is installed from a different distribution. Source checkout and APT-managed installations continue to use their own update procedures.

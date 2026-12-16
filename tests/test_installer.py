@@ -29,12 +29,12 @@ def test_installer_checks_dns_before_build() -> None:
     assert "nmcli general reload dns-full" in script
 
 
-def test_debian_does_not_require_experimental_opt_in() -> None:
+def test_debian_and_ubuntu_26_do_not_require_experimental_opt_in() -> None:
     script = (ROOT / "install.sh").read_text(encoding="utf-8")
     debian = script.split("  debian-13)", 1)[1].split(";;", 1)[0]
     ubuntu = script.split("  ubuntu-26.04)", 1)[1].split(";;", 1)[0]
     assert "EXPERIMENTAL" not in debian
-    assert "((EXPERIMENTAL))" in ubuntu
+    assert "EXPERIMENTAL" not in ubuntu
 
 
 def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:

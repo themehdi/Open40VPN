@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "release/v*.*.*"
+      - "publish/v*.*.*"
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -24,6 +25,8 @@ jobs:
     name: Resolve stable tag
     if: >-
       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/v')) ||
+      (github.event_name == 'push' && github.repository == 'themehdi/Open40VPN' &&
+       startsWith(github.ref, 'refs/heads/publish/v')) ||
       (github.ref_type == 'tag' && !contains(github.ref_name, '-')) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
@@ -45,6 +48,12 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
             TAG="${TAG#release/}"
             SHA="$GITHUB_SHA"
+          elif [[ "$GITHUB_REF" == refs/heads/publish/* ]]; then
+            TAG="${TAG#publish/}"
+            SHA="$GITHUB_SHA"
+            # Only an explicitly promoted main commit may create a new release.
+            test "$GITHUB_REPOSITORY" = themehdi/Open40VPN
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SHA"
           else
             SHA="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
           fi
@@ -250,7 +259,9 @@ jobs:
        (needs.prepare.outputs.rpm == 'false' && needs.build-rpm.result == 'skipped')) &&
       ((needs.prepare.outputs.new_distros == 'true' && needs.build-rocky.result == 'success' && needs.build-gentoo.result == 'success') ||
        (needs.prepare.outputs.new_distros == 'false' && needs.build-rocky.result == 'skipped' && needs.build-gentoo.result == 'skipped')) &&
-      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.repository == 'themehdi/Open40VPN' &&
+        startsWith(github.ref, 'refs/heads/publish/v')))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -315,6 +326,23 @@ jobs:
             sha256sum "$legacy" > "$legacy.sha256"
           fi
 
+      - name: Create immutable release tag after all builds and checksums pass
+        if: startsWith(github.ref, 'refs/heads/publish/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = themehdi/Open40VPN
+          test "$GITHUB_REF" = "refs/heads/publish/$TAG"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$EXPECTED_SHA"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$EXPECTED_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$TAG" -f "sha=$EXPECTED_SHA"
+          fi
+
       - name: Confirm release tag has not moved
         env:
           GH_TOKEN: ${{ github.token }}
@@ -323,7 +351,43 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$EXPECTED_SHA"
 
-      - name: Publish release assets
+      - name: Checkout release changelog
+        if: startsWith(github.ref, 'refs/heads/publish/v')
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          path: release-source
+          persist-credentials: false
+
+      - name: Upload complete draft and publish
+        if: startsWith(github.ref, 'refs/heads/publish/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$EXPECTED_SHA"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## [${TAG#v}]" 'index($0,heading)==1{active=1;next} active && /^## \[/ {exit} active{print}' release-source/CHANGELOG.md > "$notes"
+          test -s "$notes"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Never overwrite an existing public release.
+            test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "Open40VPN $TAG" --notes-file "$notes" dist/*
+          fi
+          # Confirm the entire expected asset set exists before making it public.
+          expected="$(find dist -maxdepth 1 -type f -printf '%f\n' | sort)"
+          actual="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort)"
+          test "$actual" = "$expected"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$EXPECTED_SHA"
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,isDraft,isPrerelease,assets
+
+      - name: Publish release assets for tags and backfills
+        if: ${{ !startsWith(github.ref, 'refs/heads/publish/v') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
