@@ -11,7 +11,11 @@ from pathlib import Path
 from typing import Literal
 
 from open40vpn import __version__
-from open40vpn.diagnostics.platform_info import query_dpkg_version
+from open40vpn.diagnostics.platform_info import (
+    package_format,
+    query_dpkg_version,
+    query_rpm_version,
+)
 from open40vpn.helper.protocol import HELPER_VERSION, PROTOCOL_VERSION
 from open40vpn.metadata import INSTALLED_LAUNCHER_PATH
 from open40vpn.updates.checker import UpdateCheckResult
@@ -23,7 +27,7 @@ PACKAGED_VENV_PREFIX = "/usr/lib/open40vpn/"
 APT_UPGRADE_COMMANDS = "sudo apt update\nsudo apt install --only-upgrade open40vpn"
 NO_SELF_UPDATE_NOTE = "Updates require confirmation and administrator authorization."
 
-InstallMethod = Literal["apt", "deb", "source"]
+InstallMethod = Literal["apt", "deb", "rpm", "source"]
 
 
 @dataclass(frozen=True)
@@ -37,19 +41,29 @@ class InstallInfo:
     apt_source_present: bool
     helper_expected: str = HELPER_VERSION
     protocol: int = PROTOCOL_VERSION
+    rpm_version: str = ""
+    native_format: str = "deb"
 
     def method_label(self) -> str:
         if self.method == "apt":
             return "APT"
         if self.method == "deb":
             return "Debian package"
+        if self.method == "rpm":
+            return "RPM package"
         return "source"
+
+    def package_label(self) -> str:
+        if self.native_format == "rpm" or self.method == "rpm":
+            return f"RPM package: {self.rpm_version or 'not installed as an RPM package'}"
+        return f"Debian package: {self.debian_version or 'not installed as a Debian package'}"
 
 
 def detect_install_info(
     *,
     application: str | None = None,
     debian_version: str | None = None,
+    rpm_version: str | None = None,
     apt_candidate: str | None = None,
     apt_source_present: bool | None = None,
     executable: str | None = None,
@@ -58,6 +72,23 @@ def detect_install_info(
 ) -> InstallInfo:
     """Inspect local packaging without privilege or network."""
     app = application if application is not None else __version__
+    native = package_format()
+    if rpm_version is not None:
+        native = "rpm"
+    elif debian_version is not None:
+        native = "deb"
+    packaged = _looks_packaged(executable=executable, launcher_path=launcher_path)
+    if native == "rpm":
+        version = rpm_version if rpm_version is not None else query_rpm_version(PACKAGE_NAME)
+        return InstallInfo(
+            application=app,
+            debian_version="",
+            apt_candidate="",
+            method="rpm" if packaged and version else "source",
+            apt_source_present=False,
+            rpm_version=version,
+            native_format="rpm",
+        )
     dpkg = debian_version if debian_version is not None else query_dpkg_version(PACKAGE_NAME)
     source_present = (
         apt_source_present
@@ -65,10 +96,9 @@ def detect_install_info(
         else _apt_source_exists(apt_source_path)
     )
     candidate = apt_candidate if apt_candidate is not None else query_apt_candidate(PACKAGE_NAME)
-    packaged = _looks_packaged(executable=executable, launcher_path=launcher_path)
-    if packaged and source_present:
+    if packaged and dpkg and source_present:
         method: InstallMethod = "apt"
-    elif packaged:
+    elif packaged and dpkg:
         method = "deb"
     else:
         method = "source"
@@ -153,8 +183,8 @@ def format_update_status(result: UpdateCheckResult, info: InstallInfo) -> str:
         lines.append(f"Available: {result.latest}")
     else:
         lines.append("Unable to check for updates")
-    if info.debian_version:
-        lines.append(f"Debian package: {info.debian_version}")
+    if info.debian_version or info.rpm_version:
+        lines.append(info.package_label())
     if info.apt_candidate:
         lines.append(f"APT candidate: {info.apt_candidate}")
     lines.append(f"Install method: {info.method_label()}")
@@ -180,10 +210,15 @@ def format_update_instructions(result: UpdateCheckResult, info: InstallInfo) -> 
             "Use Download & Install Update. Stable builds use verified GitHub Releases; "
             "development builds compile locally. No uninstall is required."
         )
+    elif info.method == "rpm":
+        parts.append(
+            "RPM upgrades are manual for now. Download a matching Fedora package, "
+            "verify its checksum, disconnect and quit Open40VPN, then install it with DNF."
+        )
     else:
         parts.append(
             "You are running from source. A newer GitHub release exists; "
-            "this checkout is not upgraded by apt."
+            "this checkout is not upgraded by the system package manager."
         )
     return "\n".join(parts)
 

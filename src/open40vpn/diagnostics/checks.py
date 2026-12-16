@@ -37,7 +37,10 @@ from open40vpn.diagnostics.model import (
 from open40vpn.diagnostics.platform_info import (
     architecture,
     desktop_session_type,
+    installed_strongswan_version,
+    installed_swanctl_version,
     kernel_release,
+    package_format,
     read_os_pretty_name,
 )
 from open40vpn.diagnostics.sanitization import sanitize_diagnostic_text
@@ -66,6 +69,7 @@ from open40vpn.helper.protocol import (
     HELPER_VERSION,
     INSTALLED_HELPER_PATH,
     POLKIT_ACTION_ID,
+    PROTOCOL_VERSION,
 )
 from open40vpn.helper.validation import format_sha256_fingerprint
 from open40vpn.profiles.model import ConnectionProfile
@@ -132,7 +136,7 @@ def check_platform(
     connection = state_label(snapshot.state)
     summary = f"{pretty}; kernel {release}; {machine}; session {session}; VPN {connection}"
     detail = (
-        f"Application {app_version}; helper protocol {helper_protocol}. "
+        f"Application {app_version}; helper version {helper_protocol}. "
         f"Connection state: {connection}."
     )
     return _check(
@@ -316,8 +320,8 @@ def check_helper(
     exists = path_exists or os.path.exists
     executable = is_executable or default_is_executable
     path_detail = (
-        f"Expected protocol: {expected_version}; "
-        f"detected protocol: unknown; "
+        f"Expected helper version: {expected_version}; "
+        f"detected helper version: unknown; "
         f"effective path: {helper_path}"
     )
     if not exists(helper_path):
@@ -360,19 +364,34 @@ def check_helper(
             group=GROUP_VPN,
         )
     hello = parse_helper_hello_output(
-        stdout=result.stdout,
+        stdout=result.stdout if result.returncode == 0 else "",
         stderr=result.stderr,
         returncode=result.returncode or 0,
     )
     version = hello.helper_version
     detected = version if is_valid_helper_version(version) else "unknown"
     caps = ", ".join(hello.capabilities) if hello.capabilities else "none"
+    wire = hello.protocol_version if hello.protocol_version is not None else "unknown"
     detail = (
-        f"Expected protocol: {expected_version}; "
-        f"detected protocol: {detected}; "
+        f"Expected helper version: {expected_version}; "
+        f"detected helper version: {detected}; "
+        f"wire protocol: {wire}; "
         f"capabilities: {caps}; "
         f"effective path: {helper_path}"
     )
+    if hello.protocol_version is not None and hello.protocol_version != PROTOCOL_VERSION:
+        return _check(
+            check_id="vpn.helper",
+            label="VPN helper",
+            status=CheckStatus.FAIL,
+            summary=(
+                f"Helper wire protocol {hello.protocol_version} does not match GUI "
+                f"{PROTOCOL_VERSION}."
+            ),
+            detail=detail,
+            hint="Install a helper matching this application.",
+            group=GROUP_VPN,
+        )
     if is_valid_helper_version(version) and version == expected_version:
         if CAPABILITY_IPSEC_IKEV2_EAP not in hello.capabilities:
             return _check(
@@ -400,7 +419,7 @@ def check_helper(
             check_id="vpn.helper",
             label="VPN helper",
             status=CheckStatus.FAIL,
-            summary=f"Helper protocol {version} does not match GUI {expected_version}.",
+            summary=f"Helper version {version} does not match GUI {expected_version}.",
             detail=detail,
             hint=(
                 "Install a helper that matches this application. From a Git "
@@ -412,7 +431,7 @@ def check_helper(
         check_id="vpn.helper",
         label="VPN helper",
         status=CheckStatus.WARNING,
-        summary="Helper is installed but its protocol version could not be read.",
+        summary="Helper is installed but its version could not be read.",
         detail=detail,
         hint="The helper file is present. Interactive authorization is not tested here.",
         group=GROUP_VPN,
@@ -491,6 +510,12 @@ def check_ipsec_backend(
     capabilities = discover_ipsec_backend(
         is_executable=is_executable or default_is_executable,
     )
+    versions = (
+        f"strongSwan package={installed_strongswan_version() or 'unknown'}; "
+        f"swanctl package={installed_swanctl_version() or 'unknown'}."
+        if capabilities.available
+        else ""
+    )
     if profile is not None and profile.is_ipsec():
         settings = profile.ipsec
         combo = settings.support_summary() if settings is not None else ""
@@ -509,7 +534,9 @@ def check_ipsec_backend(
                 summary="strongSwan charon/swanctl was not found.",
                 detail=f"{ike}. {combo}".strip(". "),
                 hint=(
-                    "Install strongswan, strongswan-swanctl, "
+                    "Install the matching Fedora strongswan RPM."
+                    if package_format() == "rpm"
+                    else "Install strongswan, strongswan-swanctl, "
                     "libcharon-extra-plugins, and libcharon-extauth-plugins."
                 ),
                 group=GROUP_VPN,
@@ -521,7 +548,7 @@ def check_ipsec_backend(
             summary="strongSwan binaries found.",
             detail=(
                 f"charon={capabilities.charon_path}; swanctl={capabilities.swanctl_path}. "
-                f"{ike}. {combo}"
+                f"{versions} {ike}. {combo}"
             ),
             group=GROUP_VPN,
         )
@@ -531,7 +558,10 @@ def check_ipsec_backend(
             label="IPsec backend",
             status=CheckStatus.INFO,
             summary="strongSwan is available for IPsec profiles.",
-            detail=f"charon={capabilities.charon_path}",
+            detail=(
+                f"charon={capabilities.charon_path}; swanctl={capabilities.swanctl_path}. "
+                f"{versions}"
+            ),
             group=GROUP_VPN,
         )
     return _check(

@@ -5,7 +5,7 @@
 %global __os_install_post %{nil}
 Name: open40vpn
 Version: %{app_version}
-Release: 0.2.rpmtest%{?dist}
+Release: 0.3.rpmtest%{?dist}
 Summary: Experimental Fedora desktop VPN client (branch build)
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN

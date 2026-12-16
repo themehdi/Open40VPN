@@ -117,14 +117,13 @@ class AboutPage(QWidget):
         self._name.setStyleSheet("font-size: 18px; font-weight: 600;")
         self._version = QLabel(f"Application: {__version__}")
         self._version.setObjectName("aboutVersion")
-        debian = self._install_info.debian_version or "not installed as a Debian package"
-        self._debian = QLabel(f"Debian package: {debian}")
+        self._debian = QLabel(self._install_info.package_label())
         self._debian.setObjectName("aboutDebianPackage")
         self._install_method = QLabel(f"Install method: {self._install_info.method_label()}")
         self._install_method.setObjectName("aboutInstallMethod")
-        self._ssl_backend = QLabel(ssl_backend_label())
+        self._ssl_backend = QLabel(ssl_backend_label(version=components.openfortivpn))
         self._ssl_backend.setObjectName("aboutSslBackend")
-        self._ipsec_backend = QLabel(ipsec_backend_label())
+        self._ipsec_backend = QLabel(ipsec_backend_label(version=components.strongswan))
         self._ipsec_backend.setObjectName("aboutIpsecBackend")
 
         self._helper_expected = QLabel(f"Helper expected: {components.helper_expected}")
@@ -133,6 +132,13 @@ class AboutPage(QWidget):
         self._helper_detected.setObjectName("aboutHelperDetected")
         self._protocol = QLabel(f"Protocol: {PROTOCOL_VERSION}")
         self._protocol.setObjectName("aboutProtocol")
+        detected_protocol = (
+            str(components.protocol_detected)
+            if components.protocol_detected is not None
+            else "not detected"
+        )
+        self._protocol_detected = QLabel(f"Helper protocol detected: {detected_protocol}")
+        self._protocol_detected.setObjectName("aboutHelperProtocolDetected")
         self._python = QLabel(f"Python: {components.python}")
         self._python.setObjectName("aboutPython")
         self._qt = QLabel(f"Qt: {components.qt}")
@@ -238,6 +244,7 @@ class AboutPage(QWidget):
         layout.addWidget(self._helper_expected)
         layout.addWidget(self._helper_detected)
         layout.addWidget(self._protocol)
+        layout.addWidget(self._protocol_detected)
         layout.addWidget(self._python)
         layout.addWidget(self._qt)
         layout.addWidget(self._pyside)
