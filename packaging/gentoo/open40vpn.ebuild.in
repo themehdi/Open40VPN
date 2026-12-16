@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Generated in the experimental local overlay against an exact native strongSwan CPV.
+EAPI=8
+
+PYTHON_COMPAT=( python3_{12,13,14} )
+DISTUTILS_USE_PEP517=setuptools
+DISTUTILS_SINGLE_IMPL=1
+inherit distutils-r1 toolchain-funcs
+
+DESCRIPTION="Native Linux desktop GUI client for FortiGate SSL VPN and IPsec"
+HOMEPAGE="https://github.com/themehdi/Open40VPN"
+SRC_URI="@DISTFILE@"
+LICENSE="GPL-3+"
+SLOT="0"
+KEYWORDS="amd64"
+RESTRICT="fetch mirror"
+IUSE="gnome webengine"
+REQUIRED_USE="${PYTHON_REQUIRED_USE}"
+S="${WORKDIR}/${P}"
+
+RDEPEND="
+	${PYTHON_DEPS}
+	=net-vpn/strongswan-@SS_VERSION@[eap,openssl,curl,strongswan_plugins_vici,-non-root]
+	>=net-vpn/openfortivpn-1.24.1
+	net-dialup/ppp
+	sys-auth/polkit
+	sys-apps/iproute2
+	sys-process/procps
+	sys-apps/systemd
+	x11-misc/xdg-utils
+	gnome-base/gnome-keyring
+	gnome? ( gnome-extra/gnome-shell-extension-appindicator )
+	$(python_gen_cond_dep '
+		>=dev-python/pyside-6.6[gui,network,widgets,dbus,${PYTHON_USEDEP}]
+		webengine? ( >=dev-python/pyside-6.6[webengine,${PYTHON_USEDEP}] )
+		>=dev-python/cryptography-44[${PYTHON_USEDEP}]
+		>=dev-python/keyring-25[${PYTHON_USEDEP}]
+		dev-python/secretstorage[${PYTHON_USEDEP}]
+	')
+"
+DEPEND="=net-vpn/strongswan-@SS_VERSION@[eap,openssl,curl,strongswan_plugins_vici,-non-root]"
+BDEPEND="sys-devel/binutils"
+
+src_compile() {
+	emake -C native/fvl-forticlient-vid \
+		CC="$(tc-getCC)" SS_SRC="${S}/strongswan-source" \
+		STRONGSWAN_VERSION="@SS_UPSTREAM@" IPSEC_LIBDIR="@LIBDIR@" \
+		CFLAGS="${CFLAGS} -fPIC -Wall -Wextra -Werror=incompatible-pointer-types -Werror=implicit-function-declaration" \
+		LDFLAGS="${LDFLAGS} -shared -Wl,-z,relro,-z,now" \
+		LIBS="-L@LIBDIR@ -Wl,-rpath,@LIBDIR@ -l:libcharon.so.0 -l:libstrongswan.so.0"
+	distutils-r1_src_compile
+}
+
+python_install_all() {
+	local plugin="native/fvl-forticlient-vid/libstrongswan-fvl-forticlient-vid.so"
+	insinto "@PLUGINDIR@"
+	doins "${plugin}"
+	insinto /usr/libexec/open40vpn/plugins
+	doins "${plugin}"
+	exeinto /usr/libexec/open40vpn
+	sed -i "1c\\#!/usr/bin/${EPYTHON} -I" packaging/libexec/vpn-helper || die
+	doexe packaging/libexec/vpn-helper
+	# Portage owns and updates the actual SSL backend; no duplicate binary.
+	dosym "@OPENFORTIVPN@" /usr/libexec/open40vpn/openfortivpn
+	insinto /usr/share/applications
+	doins packaging/desktop/open40vpn.desktop
+	insinto /usr/share/icons/hicolor/scalable/apps
+	doins src/open40vpn/resources/icons/open40vpn.svg
+	insinto /usr/share/polkit-1/actions
+	doins packaging/polkit/com.open40vpn.policy
+	distutils-r1_python_install_all
+}
+
+pkg_preinst() {
+	# Never replace our privileged code while a GUI or private VPN helper is active.
+	if pgrep -f '^(/usr/bin/)?python[0-9.]* +(-I +)?(-m +open40vpn|/usr/bin/open40vpn|/usr/libexec/open40vpn/vpn-helper)( |$)' >/dev/null; then
+		die "Disconnect and quit Open40VPN before installing or upgrading."
+	fi
+	local path
+	for path in /run/charon.fvl.* /run/openfortivpn.fvl.* /etc/swanctl/open40vpn; do
+		[[ ! -e ${path} && ! -L ${path} ]] || die "Private VPN state remains: ${path}"
+	done
+	if [[ -e @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so || -L @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so ]]; then
+		local installed=$(portageq best_version / net-vpn/open40vpn)
+		[[ -n ${installed} ]] || die "Foreign Open40VPN native plugin; investigate ownership."
+		grep -F "obj @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so " "/var/db/pkg/${installed}/CONTENTS" >/dev/null ||
+			die "Installed Open40VPN does not own the native plugin."
+	fi
+}
+
+pkg_postinst() {
+	elog "Launch Open40VPN as your regular desktop user."
+	elog "Check that systemd-resolved is active before VPN testing."
+	elog "Disconnect and quit before upgrading or unmerging this package."
+	if use gnome; then
+		elog "After first installing AppIndicator, log out and back in, then run without sudo:"
+		elog "gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"
+	fi
+}

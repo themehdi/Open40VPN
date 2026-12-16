@@ -1,4 +1,4 @@
-name: Gentoo Portage preflight (experimental)
+name: Gentoo Portage package (experimental)
 
 on:
   push:
@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   preflight:
-    name: Gentoo amd64 desktop systemd dependency and native ABI preflight
+    name: Gentoo amd64 desktop systemd native package
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:

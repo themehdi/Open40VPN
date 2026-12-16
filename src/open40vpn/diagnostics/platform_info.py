@@ -48,6 +48,8 @@ def package_format() -> str:
     except OSError:
         return "deb"
     ids = {release.get("ID", ""), *release.get("ID_LIKE", "").split()}
+    if "gentoo" in ids:
+        return "portage"
     return "rpm" if ids & {"fedora", "rhel", "rocky", "almalinux", "centos"} else "deb"
 
 
@@ -89,9 +91,24 @@ def query_rpm_version(package: str) -> str:
     return _rpm_version("-q", package)
 
 
+def query_portage_version(package: str) -> str:
+    """Read an installed Gentoo CPV, not the newest repository version."""
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9+_-]*/[a-zA-Z0-9][a-zA-Z0-9+_-]*", package):
+        return ""
+    cpv = _local_read(["portageq", "best_version", "/", package], timeout=5)
+    prefix = package + "-"
+    if not cpv.startswith(prefix):
+        return ""
+    version = cpv[len(prefix):]
+    return version if re.fullmatch(r"[0-9][a-zA-Z0-9._-]*", version) else ""
+
+
 def query_package_version(package: str) -> str:
     """Look up a package in the host's native package database."""
-    return query_rpm_version(package) if package_format() == "rpm" else query_dpkg_version(package)
+    native = package_format()
+    if native == "portage":
+        return query_portage_version(f"net-vpn/{package}")
+    return query_rpm_version(package) if native == "rpm" else query_dpkg_version(package)
 
 
 def installed_strongswan_version() -> str:
@@ -100,7 +117,10 @@ def installed_strongswan_version() -> str:
 
 def installed_swanctl_version() -> str:
     """On Fedora the swanctl executable belongs to the strongSwan RPM."""
-    if package_format() != "rpm":
+    native = package_format()
+    if native == "portage":
+        return installed_strongswan_version() if discover_ipsec_backend().swanctl_path else ""
+    if native != "rpm":
         return query_dpkg_version("strongswan-swanctl")
     path = discover_ipsec_backend().swanctl_path
     if not path:
@@ -127,7 +147,7 @@ def ssl_backend_label(*, version: str | None = None) -> str:
 
 
 def packaged_openfortivpn_version() -> str:
-    """Read the bundled executable's actual version without starting a tunnel."""
+    """Read the package-selected executable's actual version without starting a tunnel."""
     if not Path(PACKAGE_OPENFORTIVPN_PATH).is_file():
         return ""
     return query_openfortivpn_version(PACKAGE_OPENFORTIVPN_PATH) or ""
