@@ -61,6 +61,7 @@ open40vpn = "open40vpn.app:main"
 open40vpn-gui = "open40vpn.app:main"
 open40vpn-helper = "open40vpn.helper.main:main"
 open40vpn-encrypt-psk = "open40vpn.profiles.xml_psk:main"
+open40vpn-encrypt-xml = "open40vpn.profiles.xml_encryptor:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

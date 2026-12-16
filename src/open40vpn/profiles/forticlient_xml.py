@@ -130,8 +130,8 @@ def load_forticlient_xml(path: Path) -> list[dict[str, object]]:
     return documents
 
 
-def load_xml_import(path: Path) -> tuple[list[dict[str, object]], list[str | None]]:
-    """Return validated profiles and separate Open40VPN ciphertext fields."""
+def read_xml_tree(path: Path) -> tuple[ET.Element, list[ET.Element]]:
+    """Read a bounded XML and identify its IPsec connections without decoding secrets."""
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_XML_BYTES + 1)
@@ -159,6 +159,12 @@ def load_xml_import(path: Path) -> tuple[list[dict[str, object]], list[str | Non
         raise ProfileTransferError("Not a supported FortiClient configuration.")
     if not nodes or len(nodes) > MAX_PROFILES:
         raise ProfileTransferError("Expected between 1 and 200 IPsec connections.")
+    return root, nodes
+
+
+def load_xml_import(path: Path) -> tuple[list[dict[str, object]], list[str | None]]:
+    """Return validated profiles and separate Open40VPN ciphertext fields."""
+    _, nodes = read_xml_tree(path)
     documents = []
     encrypted_psks: list[str | None] = []
     for index, node in enumerate(nodes, 1):

@@ -2,8 +2,8 @@
 
 No change to FortiGate configuration. Use a synthetic test PSK initially.
 
-1. Run `open40vpn-encrypt-psk` in a regular terminal. Enter the PSK privately and leave the optional import password blank, or enter and confirm a strong import password.
-2. Copy the resulting ENC40:v1 field into the existing FortiClient-style XML, replacing only the text of `ike_settings/auth_data/preshared_key` for that connection. Repeat for each connection; use the same import password for all protected entries in one XML file.
+1. Make a private working copy of your FortiClient XML and manually replace each proprietary encrypted PSK with its actual plaintext PSK in `ike_settings/auth_data/preshared_key`. Escape XML-special characters (for example, write `&amp;` for a literal ampersand).
+2. Launch the separate administrator GUI with `open40vpn-encrypt-xml`. Select the working XML and a new output path. Leave both password fields blank for passwordless import, or set and confirm a strong password. Click **Encrypt PSKs and Export XML**. All supported IPsec PSKs are encoded in the new XML; the source is never overwritten. Other XML settings remain readable (serialization/formatting may change). The tool rejects known encrypted PSKs, invalid or unsupported profiles, and unexpected PSK fields; it does not sanitize other secrets. Review the output before sharing and keep the plaintext source private. The single-key terminal utility `open40vpn-encrypt-psk` remains available if needed.
 3. In Open40VPN Profiles > Import, select the XML. The client always offers an optional, masked import password field. Leave it blank for passwordless XML; supply the correct password if one was set. Passwordless fields are still encoded. Missing/wrong passwords or damaged ciphertext reject the whole import batch.
 4. The imported PSKs are stored only in the desktop secure keyring; JSON profile exports remain secret-free. Legacy plaintext and proprietary Fortinet PSKs are ignored.
 
