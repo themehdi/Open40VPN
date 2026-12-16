@@ -10,8 +10,11 @@ emerge --info
 emerge --oneshot --ask=n --quiet-build=y --getbinpkg --autounmask=n app-admin/sudo dev-vcs/git sys-process/procps
 getent group "$BUILD_GID" >/dev/null || groupadd -g "$BUILD_GID" builder
 useradd -m -u "$BUILD_UID" -g "$BUILD_GID" -s /bin/bash builder
-printf 'builder ALL=(root) NOPASSWD: ALL\n' > /etc/sudoers.d/open40vpn-ci
-chmod 0440 /etc/sudoers.d/open40vpn-ci
+# Gentoo stage3 sudo may not ship /etc/sudoers.d or include it.
+# This is a throwaway CI image, not a user workstation.
+printf '\nbuilder ALL=(root) NOPASSWD: ALL\n' >> /etc/sudoers
+visudo -c
+runuser -u builder -- sudo -n true
 # Exercise the real one-command installer with a pinned repository commit.
 runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision "$BUILD_REVISION"
 bash /work/scripts/test-gentoo-package.sh
