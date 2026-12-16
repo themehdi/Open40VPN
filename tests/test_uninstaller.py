@@ -49,6 +49,8 @@ def test_uninstaller_process_pattern_matches_apps_not_scripts() -> None:
         "bash /home/example/open40vpn-uninstall.sh",
         "bash open40vpn-install.sh",
         "sudo bash open40vpn-uninstall.sh",
+        "sudo pgrep -f ^/usr/bin/open40vpn",
+        "/usr/bin/pgrep -f ^/usr/bin/open40vpn",
         "python3 open40vpn-uninstall.sh",
         "python3 -m open40vpn_unrelated",
         "/usr/bin/vim /home/example/open40vpn",
@@ -61,3 +63,5 @@ def test_uninstaller_process_pattern_matches_apps_not_scripts() -> None:
         result = subprocess.run(["grep", "-Eq", pattern], input=argv, text=True, check=False)
         assert result.returncode == 1, argv
     assert "sudo pgrep -A -f" in script
+    assert 'sudo pgrep -f "$pattern"' in script
+    assert "--ignore-ancestors" in script

@@ -35,10 +35,19 @@ command -v sudo >/dev/null || die "sudo is required."
 command -v pgrep >/dev/null || die "pgrep is required."
 sudo -v
 # Match executable/module tokens, never a filename prefix such as
-# open40vpn-uninstall.sh. Ignore pgrep's ancestors (including sudo
-# and this shell), and report only PIDs, not potentially sensitive argv.
+# open40vpn-uninstall.sh. Use ancestor suppression where supported and
+# report only PIDs, not potentially sensitive argv.
 pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
-if pids=$(sudo pgrep -A -f "$pattern"); then
+find_app_pids() {
+  # EL9's procps-ng lacks -A. The regex is anchored at argv[0], so the
+  # fallback does not match sudo/pgrep/bash wrapper command lines.
+  if pgrep --help 2>&1 | grep -q -- '--ignore-ancestors'; then
+    sudo pgrep -A -f "$pattern"
+  else
+    sudo pgrep -f "$pattern"
+  fi
+}
+if pids=$(find_app_pids); then
   die "Open40VPN is running (PID(s): $(tr '\n' ' ' <<<"$pids")). Disconnect and quit it on every desktop before uninstalling."
 else
   rc=$?
