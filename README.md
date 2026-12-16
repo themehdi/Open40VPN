@@ -73,7 +73,7 @@ Compatibility depends on FortiOS, gateway configuration, identity provider polic
 
 Open40VPN v2.5.4 provides separate amd64 packages built and tested by GitHub Actions for Ubuntu 24.04 LTS, Debian 13, and Ubuntu 26.04 LTS. No local compilation is needed. Download the package for your exact distribution from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.5.4); do not install a package built for another distribution.
 
-Before installing or upgrading, disconnect and exit any VPN client. If OpenFortiClient (the previous project name) is installed, back up its profiles and remove that package first with `sudo apt purge openforticlient`. Do not remove shared strongSwan dependencies. If you already run a configured system VPN, review the [strongSwan and DNS prerequisites](#build-from-source) first or use the source installer for its preflight checks.
+Before installing or upgrading, disconnect and exit any VPN client. Do not remove shared strongSwan dependencies. If you already run a configured system VPN, review the [strongSwan and DNS prerequisites](#build-from-source) first or use the source installer for its preflight checks.
 
 #### Ubuntu 24.04 LTS
 
