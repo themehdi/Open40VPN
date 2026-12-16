@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.0] - 2026-12-16
+
+- Add native Rocky Linux 9 and 10 RPMs with conditional GNOME AppIndicator dependencies.
+- Add experimental Gentoo amd64 glibc/systemd Portage source installation and package-only removal.
+- Detect Portage packages, helper and native VPN components in About and Diagnostics.
+- Keep native strongSwan ABI checks and preserve user profiles during upgrades and removal.
+- Rocky 9 verified on a desktop VM; Rocky 10 verified in CI. Gentoo CI validation is not live VPN validation.
+
 ## [2.6.0] - 2026-12-16
 
 - Add native Fedora 44 x86_64 RPM packages and one-command source installation and removal.

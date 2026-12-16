@@ -1,0 +1,21 @@
+name: Gentoo Portage package (experimental)
+
+on:
+  push:
+    branches: [gentoo-portage]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Gentoo amd64 desktop systemd native package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify official Gentoo stage3 and snapshot, then build native package
+        run: bash scripts/run-gentoo-ci.sh

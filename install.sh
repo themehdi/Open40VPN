@@ -11,6 +11,9 @@ DEB=""
 RPM=""
 EXPERIMENTAL=0
 ENABLE_ROCKY_REPOS=0
+ENABLE_GENTOO_USE=0
+GENTOO_WEBENGINE=0
+GENTOO_YES=0
 ENABLE_RESOLVED=0
 REVISION=""
 die() { printf "Error: %s\n" "$*" >&2; exit 1; }
@@ -18,16 +21,21 @@ usage() {
   cat <<'EOF'
 Usage: bash open40vpn-install.sh [--source | --deb PATH | --rpm PATH] [--experimental]
        [--disable-idle-strongswan] [--enable-resolved] [--enable-rocky-repos]
-Build locally on Ubuntu 24.04, Debian 13 and Fedora 44 x86_64; Ubuntu 26.04 and Rocky Linux 9/10 are experimental.
+       [--enable-gentoo-use] [--gentoo-webengine] [--yes]
+Build locally on Ubuntu 24.04, Debian 13, Fedora 44 and Rocky Linux 9/10 x86_64.
+Ubuntu 26.04 and Gentoo amd64 glibc/systemd are experimental.
 --source                    Build for the detected distribution (default).
 --revision SHA              Build an exact Git commit instead of main.
 --deb PATH                  Use a trusted matching Ubuntu 24.04 package only.
 --rpm PATH                  Use a trusted matching Fedora/Rocky RPM instead of building.
---experimental              Allow experimental Ubuntu 26.04 or Rocky 9/10 builds.
+--experimental              Allow experimental Ubuntu 26.04 or Gentoo builds.
 --enable-rocky-repos        Explicitly enable CRB and install EPEL for Rocky Linux.
+--enable-gentoo-use         Consent to scoped Portage USE settings for required dependencies.
+--gentoo-webengine          Also enable optional embedded SAML browser on Gentoo.
+--yes                       Accept Gentoo Portage install plans without interactive confirmation.
 --enable-resolved           Consent to installing systemd-resolved if missing.
 --disable-idle-strongswan   Consent to disable an empty, idle system daemon.
-These DNS/service flags apply only to Debian-based targets. Fedora/Rocky leave system services unchanged.
+These DNS/service flags apply only to Debian-based targets. Fedora/Rocky/Gentoo leave system services unchanged.
 EOF
 }
 while (($#)); do
@@ -35,6 +43,9 @@ while (($#)); do
     --source) DEB=""; RPM=""; shift ;;
     --revision) (($# >= 2)) || die "Missing revision"; REVISION="$2"; shift 2 ;;
     --experimental) EXPERIMENTAL=1; shift ;;
+    --enable-gentoo-use) ENABLE_GENTOO_USE=1; shift ;;
+    --gentoo-webengine) GENTOO_WEBENGINE=1; shift ;;
+    --yes) GENTOO_YES=1; shift ;;
     --enable-rocky-repos) ENABLE_ROCKY_REPOS=1; shift ;;
     --enable-resolved) ENABLE_RESOLVED=1; shift ;;
     --deb) (($# >= 2)) || die "Missing package path"; DEB="$(realpath "$2")"; shift 2 ;;
@@ -66,16 +77,21 @@ case "$TARGET" in
     SYSTEM_PYTHON=/usr/bin/python3
     ;;
   rocky-9|rocky-9.*|rocky-10|rocky-10.*)
-    ((EXPERIMENTAL)) || die "Experimental target $TARGET: rerun with --experimental."
     [[ -z $DEB ]] || die "Use --rpm for Rocky Linux."
-    RPM_RELEASE="0.2.rpmtest.el${VERSION_ID%%.*}"
+    RPM_RELEASE="1.el${VERSION_ID%%.*}"
     SYSTEM_PYTHON=/usr/bin/python3.12
     ;;
 
-  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, and experimental Ubuntu 26.04/Rocky 9/10." ;;
+  gentoo-*)
+    ((EXPERIMENTAL)) || die "Gentoo is experimental: rerun with --experimental."
+    [[ -z $DEB && -z $RPM ]] || die "Gentoo requires a native Portage source build."
+    command -v emerge >/dev/null && command -v portageq >/dev/null || die "Portage is required."
+    getconf GNU_LIBC_VERSION >/dev/null 2>&1 || die "Gentoo requires glibc."
+    ;;
+  *) die "Unsupported distribution: $TARGET. Supported targets: Ubuntu 24.04, Debian 13, Fedora 44, Rocky 9/10, and experimental Ubuntu 26.04/Gentoo." ;;
 esac
 echo "Detected target: $TARGET"
-if [[ -n ${RPM_RELEASE:-} ]]; then
+if [[ -n ${RPM_RELEASE:-} || $ID == gentoo ]]; then
   [[ $(uname -m) == x86_64 ]] || die "x86_64 is required."
 else
   [[ -z $RPM ]] || die "--rpm requires Fedora 44 or Rocky Linux 9/10."
@@ -111,8 +127,8 @@ checkout_source() {
   echo "Source revision: $(git rev-parse HEAD)"
 }
 
-if [[ -n ${RPM_RELEASE:-} ]]; then
-  # RPM installer never changes system resolver configuration or stops VPN daemons.
+if [[ -n ${RPM_RELEASE:-} || $ID == gentoo ]]; then
+  # RPM and Gentoo installers never change system resolver configuration or stop VPN daemons.
   pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
   find_app_pids() {
     # EL9's procps-ng lacks -A. The regex is anchored at argv[0], so the
@@ -142,6 +158,22 @@ if [[ -n ${RPM_RELEASE:-} ]]; then
   if sudo test -d /usr/lib/open40vpn/dev-src ||
      sudo test -e /usr/libexec/open40vpn/vpn-helper.released; then
     die "Development helper artifacts detected. Review the development helper restoration procedure before installing the package."
+  fi
+  if [[ "$ID" == gentoo ]]; then
+    ask=y
+    ((GENTOO_YES == 0)) || ask=n
+    # Git may not be present on a minimal desktop stage3.
+    if ! command -v git >/dev/null; then
+      sudo emerge --oneshot --ask="$ask" --autounmask=n dev-vcs/git
+    fi
+    checkout_source
+    sudo bash scripts/install-gentoo.sh "$ENABLE_GENTOO_USE" "$GENTOO_WEBENGINE" "$ask"
+    /usr/libexec/open40vpn/vpn-helper --version
+    if ! systemctl is-active --quiet systemd-resolved; then
+      echo "Note: systemd-resolved is not active. Review your resolver before connecting." >&2
+    fi
+    echo "Launch open40vpn as your regular desktop user. Profiles and credentials are preserved."
+    exit 0
   fi
   plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
   if [[ -e $plugin || -L $plugin ]]; then

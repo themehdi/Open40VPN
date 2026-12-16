@@ -63,6 +63,10 @@ def test_release_workflow_builds_candidates_and_publishes_only_tags() -> None:
     assert "fedora:44 bash scripts/test-fedora-rpm.sh" in text
     publish = text.split("  publish:", 1)[1]
     assert "needs.build-rpm.result == 'success'" in publish
+    assert "needs.build-rocky.result == 'success'" in publish
+    assert "needs.build-gentoo.result == 'success'" in publish
+    assert "open40vpn-${TAG#v}-1.el$major.x86_64.rpm" in publish
+    assert "bash scripts/run-gentoo-ci.sh" in text
     assert "github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'" in publish
     assert "open40vpn-${TAG#v}-1.fc44.x86_64.rpm" in publish
 

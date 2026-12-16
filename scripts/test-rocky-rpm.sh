@@ -26,7 +26,7 @@ runuser -u builder -- bash -euxo pipefail -c '
   bash scripts/build-rpm.sh
 '
 version="$(/usr/bin/python3.12 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-name="open40vpn-$version-0.2.rpmtest.el$MAJOR.x86_64.rpm"
+name="open40vpn-$version-1.el$MAJOR.x86_64.rpm"
 rpmfile="$PWD/dist/$name"
 test -s "$rpmfile"
 (cd dist && sha256sum -c "$name.sha256")
@@ -41,7 +41,7 @@ if rpm -q gnome-shell-extension-appindicator; then
   exit 1
 fi
 dnf config-manager --save --setopt=install_weak_deps=False
-runuser -u builder -- bash install.sh --experimental --rpm "$rpmfile" | tee /tmp/open40vpn-install.log
+runuser -u builder -- bash install.sh --rpm "$rpmfile" | tee /tmp/open40vpn-install.log
 grep -F 'gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com' /tmp/open40vpn-install.log
 rpm -q open40vpn gnome-shell-extension-appindicator
 rpm -ql gnome-shell-extension-appindicator | grep -Fx /usr/share/gnome-shell/extensions/appindicatorsupport@rgcjonas.gmail.com/metadata.json

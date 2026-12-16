@@ -252,12 +252,12 @@ find "$STAGING" -type f -exec chmod u+rw,go+r,go-w,u-s,g-s {} +
 top="$ROOT/build/rpmbuild"
 mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 if [[ "$ID" == rocky ]]; then
-  # Keep experimental artifacts distinguishable from a stable release.
+  # Build a Rocky-major-specific release RPM.
   tar -C "$STAGING" -czf "$top/SOURCES/open40vpn-stage.tar.gz" usr
   rpmbuild -bb "$ROOT/packaging/rpm/open40vpn-rocky.spec" \
     --define "_topdir $top" --define "app_version $VERSION" \
     --define "rocky_major $ROCKY_MAJOR" --define "strongswan_evr $(rpm -q --qf '%{EVR}' strongswan)"
-  out="$top/RPMS/x86_64/open40vpn-$VERSION-0.2.rpmtest.el$ROCKY_MAJOR.x86_64.rpm"
+  out="$top/RPMS/x86_64/open40vpn-$VERSION-1.el$ROCKY_MAJOR.x86_64.rpm"
 else
   rpmbuild -bb "$ROOT/packaging/rpm/open40vpn.spec" \
     --define "_topdir $top" --define "app_version $VERSION" \

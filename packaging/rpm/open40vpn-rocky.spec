@@ -5,7 +5,7 @@
 %global __provides_exclude_from ^/usr/lib/open40vpn/venv/.*$
 Name: open40vpn
 Version: %{app_version}
-Release: 0.2.rpmtest.el%{rocky_major}
+Release: 1.el%{rocky_major}
 Summary: Native Linux desktop GUI client for FortiGate SSL VPN and IPsec
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
@@ -23,7 +23,7 @@ Requires: (gnome-shell-extension-appindicator if gnome-shell)
 %description
 Independent desktop VPN client with a private privileged helper, SSL VPN
 using bundled openfortivpn and IPsec using the distro strongSwan.
-Experimental Rocky Linux package; live FortiGate validation is pending.
+Native Rocky Linux package; Rocky 9 desktop and Rocky 9/10 CI verified.
 
 %prep
 %build
