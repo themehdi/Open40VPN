@@ -44,7 +44,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - Negotiated IPsec split tunneling and split DNS; optional SSL split DNS using systemd-resolved.
 - Configurable IKE/ESP proposals, DH groups, PFS and lifetimes.
 - Persistent VPN profiles, default connection, JSON import/export and encrypted backup/restore.
-- Experimental direct FortiClient XML bulk import with preview and duplicate-name handling.
+- Experimental direct FortiClient XML bulk import with preview, duplicate-name handling and password-protected PSK support on main.
 - System tray quick-connect profile selection, reconnect and disconnect.
 - Experimental per-profile auto-reconnect, bounded Always Up recovery and auto-connect at desktop login.
 - Optional secure keyring storage of IPsec credentials.
@@ -283,15 +283,22 @@ Open **Profiles → New profile**, select the VPN type, enter the settings suppl
 
 ### Import FortiClient XML
 
-1. Export a readable XML configuration from FortiClient or EMS.
+The development branch supports standard FortiClient XML and Open40VPN password-protected PSK fields. The protected import feature is not included in the published v2.5.4 packages.
+
+1. Obtain a readable XML configuration from FortiClient, EMS or your network administrator.
 2. Open **Profiles → Import** and select the XML file.
-3. Review the profile count and gateways in the preview.
+3. Review the profile count, gateways and number of protected PSKs in the preview.
 4. Confirm import. Existing profiles are not overwritten.
-5. Enter required PSKs separately, review settings and test connectivity. IKE uses UDP 500 (NAT-T UDP 4500); SAML uses its separately configured TCP port. For profiles imported before 2.4.0, correct the IKE port to 500 without changing the SAML port.
+5. If protected PSKs are detected, enter the administrator-provided import password. An incorrect password or cancellation prevents the entire batch from being imported.
+6. Enter any missing PSKs separately, review settings and test connectivity. IKE uses UDP 500 (NAT-T UDP 4500); SAML uses its separately configured TCP port. For profiles imported before 2.4.0, correct the IKE port to 500 without changing the SAML port.
+
+Standard FortiClient XML imports supported settings only; plaintext and Fortinet-encrypted PSKs are ignored. Open40VPN protected PSK fields use AES-256-GCM authenticated encryption with Argon2id password-based key derivation, individual random salts and nonces. Successfully decrypted PSKs are saved in the system credential store, not in profile JSON. Ordinary profile exports exclude credentials.
+
+Only PSK fields are protected; the remaining XML is readable and editable. Anyone possessing the protected XML and its password can decrypt the PSKs independently. Use a strong, unique import password and distribute it separately from the XML. The import password is not an access-control or device-binding mechanism.
 
 The experimental importer targets IKEv2 SAML/SSO with PSK, UDP and Mode Config. It maps supported fields such as gateway, local ID, SAML port, proposals, DH/PFS groups and lifetimes. Input is limited to 8 MiB and 200 IPsec connections; DTDs and entity declarations are rejected. Unsupported IPsec configurations reject the batch before saving.
 
-Fully encrypted exports, SSL/IKEv1 XML import, passwords, PSKs, tokens, scripts, certificate exceptions, client-side routing/DNS overrides, session resumption and EMS policies are not supported by the importer. Real-world XML compatibility remains to be verified.
+Fully encrypted exports, SSL/IKEv1 XML import, other passwords, tokens, scripts, certificate exceptions, client-side routing/DNS overrides, session resumption and EMS policies are not supported. Standard and protected XML imports have been manually tested; broader compatibility and release validation remain pending.
 
 ### Connection automation
 
