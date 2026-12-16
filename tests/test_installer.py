@@ -49,6 +49,8 @@ def test_fedora_uses_native_package_manager_and_preserves_system_vpn() -> None:
     assert fedora.index("UDP 500/4500 are occupied") < fedora.index("sudo dnf")
     assert "systemctl disable" not in fedora
     assert "--allowerasing" not in fedora
+    assert 'sudo pgrep -f "$pattern"' in fedora
+    assert "--ignore-ancestors" in fedora
 
 
 def test_rocky_requires_explicit_experimental_and_repository_opt_in() -> None:
