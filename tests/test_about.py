@@ -144,7 +144,7 @@ def test_about_rejects_disallowed_release_url(qapp) -> None:
 
 
 def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monkeypatch) -> None:
-    info = InstallInfo("2.7.1", "", "", "rpm", False, rpm_version="2.7.1-1.fc44")
+    info = InstallInfo("2.7.2", "", "", "rpm", False, rpm_version="2.7.2-1.fc44")
     launches = []
     quits = []
     connected = [True]
@@ -153,7 +153,7 @@ def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monk
         can_update=lambda: not connected[0],
         quit_for_update=lambda: quits.append(True),
     )
-    result = UpdateCheckResult(status="update_available", installed="2.7.1", latest="2.7.2")
+    result = UpdateCheckResult(status="update_available", installed="2.7.2", latest="2.7.3")
     page._apply_result(result)
     assert page._install_update_button.isEnabled()
     warnings = []
@@ -184,6 +184,6 @@ def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monk
         "-I",
         "/usr/libexec/open40vpn/update.py",
     ]
-    assert argv[argv.index("--version") + 1] == "2.7.2"
+    assert argv[argv.index("--version") + 1] == "2.7.3"
     assert kwargs["start_new_session"] is True
     page.close()
