@@ -160,8 +160,8 @@ def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monk
     monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
     monkeypatch.setattr("open40vpn.gui.about_page.os.path.isfile", lambda _path: True)
     monkeypatch.setattr(
-        "open40vpn.gui.about_page.update_terminal_command",
-        lambda command: ["/usr/bin/ptyxis", "--new-window", "--", *command],
+        "open40vpn.updates.terminal.shutil.which",
+        lambda name: "/usr/bin/ptyxis" if name == "ptyxis" else None,
     )
     monkeypatch.setattr(
         "open40vpn.gui.about_page.subprocess.Popen",
@@ -177,9 +177,8 @@ def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monk
     page._install_update_button.click()
     assert len(launches) == 1 and quits == [True]
     argv, kwargs = launches[0]
-    assert argv[:6] == [
+    assert argv[:5] == [
         "/usr/bin/ptyxis",
-        "--new-window",
         "--",
         "/usr/bin/python3",
         "-I",
