@@ -5,6 +5,7 @@
 - Fix an extra terminal window appearing during in-app software updates on Fedora desktops using Ptyxis.
 - Keep update authorization and progress in a single terminal.
 - Verify upgrades from v2.7.2 and preserve existing profiles and the native VPN backend.
+- Fix native Gentoo package ownership verification during upgrades using the EAPI 8 package query helper.
 
 ## [2.7.2] - 2026-12-17
 

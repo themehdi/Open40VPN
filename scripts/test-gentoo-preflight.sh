@@ -21,12 +21,16 @@ if [[ "$version" == 2.7.3 ]]; then
   runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision d2caae5aa6976d9897d1ae90795f35def0c70a68
   test "$(portageq best_version / net-vpn/open40vpn)" == net-vpn/open40vpn-2.7.2
   ss_before="$(portageq best_version / net-vpn/strongswan)"
+  plugindir="$(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {sub(/\/libstrongswan-vici\.so$/, "", $2); print $2}' "/var/db/pkg/$ss_before/CONTENTS" | sort -u)"
+  # Confirm the same-name upgrade actually exercises pkg_preinst ownership validation.
+  test -f "$plugindir/libstrongswan-fvl-gateway-vid.so"
+  grep -F "obj $plugindir/libstrongswan-fvl-gateway-vid.so " /var/db/pkg/net-vpn/open40vpn-2.7.2/CONTENTS
+  test -f /usr/libexec/open40vpn/plugins/libstrongswan-fvl-gateway-vid.so
   runuser -u builder -- bash -c 'mkdir -p "$HOME/.config/open40vpn"; printf "%s\n" ci-upgrade-profile > "$HOME/.config/open40vpn/profiles.json"'
 fi
 runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision "$BUILD_REVISION"
 if [[ "$version" == 2.7.3 ]]; then
   test "$(portageq best_version / net-vpn/strongswan)" == "$ss_before"
-  plugindir="$(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {sub(/\/libstrongswan-vici\.so$/, "", $2); print $2}' "/var/db/pkg/$ss_before/CONTENTS" | sort -u)"
   test ! -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"
   test ! -e /usr/libexec/open40vpn/plugins/libstrongswan-fvl-forticlient-vid.so
   runuser -u builder -- bash -c 'grep -Fx ci-upgrade-profile "$HOME/.config/open40vpn/profiles.json"'

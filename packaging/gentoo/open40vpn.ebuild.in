@@ -84,7 +84,10 @@ pkg_preinst() {
 		[[ ! -e ${path} && ! -L ${path} ]] || die "Private VPN state remains: ${path}"
 	done
 	if [[ -e @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so || -L @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so ]]; then
-		local installed=$(portageq best_version / net-vpn/open40vpn)
+		# EAPI 8 forbids portageq in ebuild phases; use its native query helper.
+		local installed
+		installed=$(best_version -r net-vpn/open40vpn) ||
+			die "Unable to verify ownership of the native plugin."
 		[[ -n ${installed} ]] || die "Foreign Open40VPN native plugin; investigate ownership."
 		grep -F "obj @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so " "/var/db/pkg/${installed}/CONTENTS" >/dev/null ||
 			die "Installed Open40VPN does not own the native plugin."
