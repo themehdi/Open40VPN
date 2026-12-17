@@ -6,9 +6,9 @@
 
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
-We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on interoperability with FortiGate® VPN gateways, modern authentication, connection automation and practical diagnostics.
+We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on interoperability with enterprise VPN gateways, modern authentication, connection automation and practical diagnostics.
 
-The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. Open40VPN is an independent VPN client, not an official Fortinet product. It does not provide FortiClient® Enterprise Management Server (EMS) integration or endpoint-management functionality. Users must comply with their organization's VPN access, authentication and applicable licensing requirements.
+The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. Open40VPN is an independent VPN client and does not provide endpoint-management integration. Users must comply with their organization's VPN access, authentication and applicable licensing requirements.
 
 [Releases](https://github.com/themehdi/Open40VPN/releases) · [Issues](https://github.com/themehdi/Open40VPN/issues)
 
@@ -35,7 +35,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
 - [Getting started](#getting-started)
-  - [Import FortiClient XML](#import-forticlient-xml)
+  - [Import XML](#import-xml)
   - [Connection automation](#connection-automation)
   - [System tray](#system-tray)
 - [Embedded SAML browser](#embedded-saml-browser-experimental)
@@ -56,7 +56,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - Negotiated IPsec split tunneling and split DNS; optional SSL split DNS using systemd-resolved.
 - Configurable IKE/ESP proposals, DH groups, PFS and lifetimes.
 - Persistent VPN profiles, default connection, JSON import/export and encrypted backup/restore.
-- Experimental direct FortiClient XML bulk import with preview, duplicate-name handling and password-protected PSK support.
+- Experimental direct XML bulk import with preview, duplicate-name handling and password-protected PSK support.
 - System tray quick-connect profile selection, reconnect and disconnect.
 - Experimental per-profile auto-reconnect, bounded Always Up recovery and auto-connect at desktop login.
 - Optional secure keyring storage of IPsec credentials.
@@ -91,7 +91,7 @@ Open40VPN v2.7.1 on Ubuntu 24.04 LTS with example VPN profiles. Click either scr
 | IKEv2 session resumption | Research required |
 | Windows and macOS | Not supported |
 
-Compatibility depends on FortiOS, gateway configuration, identity provider policy and installed VPN components. The existing VPN backend has upstream live-test history, but our new enhancements have not completed integration testing.
+Compatibility depends on the firewall OS version, gateway configuration, identity provider policy and installed VPN components. The existing VPN backend has upstream live-test history, but our new enhancements have not completed integration testing.
 
 ## Installation
 
@@ -410,20 +410,20 @@ The new package uses a separate configuration directory and keyring namespace. E
 
 Open **Profiles → New profile**, select the VPN type, enter the settings supplied by your network administrator and save. Select **Connect** and complete any required SAML/MFA sign-in. Enter the IPsec PSK separately, optionally saving it in the secure desktop keyring.
 
-### Import FortiClient XML
+### Import XML
 
-Open40VPN v2.7.1 supports standard FortiClient XML and Open40VPN password-protected PSK fields. Both import modes have been manually tested.
+Open40VPN v2.7.1 supports standard VPN XML and Open40VPN password-protected PSK fields. Both import modes have been manually tested.
 
-For the original XML format and VPN configuration fields, see Fortinet's [FortiClient 7.4.3 XML Reference Guide](https://docs.fortinet.com/document/forticlient/7.4.3/xml-reference-guide/387580/introduction) ([PDF](https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/df6871be-fdc9-11ef-b13a-ca4255feedd9/FortiClient_7.4.3_XML_Reference.pdf)). This reference primarily describes the Windows client; Open40VPN supports only the subset of VPN settings described below.
+For the original XML format and supported VPN configuration fields, see the external XML reference in [Trademarks and third-party references](#trademarks-and-third-party-references). Open40VPN supports only the subset of VPN settings described below.
 
-1. Obtain an authorized, readable XML configuration exported from the FortiClient application or EMS, or supplied by your network administrator.
+1. Obtain an authorized, readable XML configuration exported from your organization’s VPN client or management platform, or supplied by your network administrator.
 2. Open **Profiles → Import** and select the XML file.
 3. Review the profile count, gateways and number of protected PSKs in the preview.
 4. Confirm import. Existing profiles are not overwritten.
 5. If protected PSKs are detected, enter the administrator-provided import password. An incorrect password or cancellation prevents the entire batch from being imported.
 6. Enter any missing PSKs separately, review settings and test connectivity. IKE uses UDP 500 (NAT-T UDP 4500); SAML uses its separately configured TCP port. For profiles imported before 2.4.0, correct the IKE port to 500 without changing the SAML port.
 
-Standard FortiClient XML imports supported settings only; plaintext and Fortinet-encrypted PSKs are ignored. Open40VPN protected PSK fields use AES-256-GCM authenticated encryption with Argon2id password-based key derivation, individual random salts and nonces. Successfully decrypted PSKs are saved in the system credential store, not in profile JSON. Ordinary profile exports exclude credentials.
+Standard VPN XML imports supported settings only; plaintext and vendor-encrypted PSKs are ignored. Open40VPN protected PSK fields use AES-256-GCM authenticated encryption with Argon2id password-based key derivation, individual random salts and nonces. Successfully decrypted PSKs are saved in the system credential store, not in profile JSON. Ordinary profile exports exclude credentials.
 
 Only PSK fields are protected; the remaining XML is readable and editable. Anyone possessing the protected XML and its password can decrypt the PSKs independently. Use a strong, unique import password and distribute it separately from the XML. The import password is not an access-control or device-binding mechanism.
 
@@ -454,8 +454,8 @@ On supported desktops, choose **Connect to profile** from the tray menu to selec
 
 For an IKEv2 SAML profile, open **Connection automation** and enable **Use embedded
 SAML browser**. The default remains the system browser. This is the existing
-external-browser bootstrap flow hosted in a private Qt WebEngine window, not
-Fortinet's native embedded-auth protocol. It requires Qt WebEngine in the Python
+external-browser bootstrap flow hosted in a private Qt WebEngine window.
+It requires Qt WebEngine in the Python
 environment; the Debian bundle includes it starting with 2.5.2.
 For development environments, install the optional embedded or dev extra. TLS errors are
 rejected; downloads, file selection and new windows are disabled. Only the
@@ -490,14 +490,14 @@ See [security documentation](docs/en/security.md) and [security reporting](SECUR
 
 Use **Diagnostics → Run diagnostics** and the Logs page to investigate connection failures. If UDP/500 or UDP/4500 is occupied by another IKE daemon, application IPsec cannot start. For SSL SAML, verify that the effective openfortivpn binary supports `--saml-login`. SSL split DNS requires systemd-resolved and a compatible helper.
 
-When reporting an issue, include the Linux distribution, build version, VPN type, FortiOS version if known, and a sanitized diagnostic report. Never publish real credentials, tokens or confidential network configurations.
+When reporting an issue, include the Linux distribution, build version, VPN type, firewall OS version if known, and a sanitized diagnostic report. Never publish real credentials, tokens or confidential network configurations.
 
 ## Roadmap
 
 - Complete testing of XML import, tray quick connect and connection automation.
 - Validate live tunnel counters and rates on SSL VPN and IPsec, including rekeying.
 - Validate optional embedded SAML authentication and Entra ID Conditional Access compatibility.
-- Investigate FortiGate-compatible IKEv2 session resumption.
+- Investigate firewall-compatible IKEv2 session resumption.
 - Improve network-change recovery, sleep recovery, diagnostics and Linux distribution coverage.
 - Continue validating automated distribution-specific package builds and the release/update channel.
 
@@ -519,7 +519,7 @@ This is a modified GPL source snapshot, rebranded on 2026-12-15. It is not the o
 
 Special thanks to [**TimeWizard007**](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) for the original project and its foundation, and to the [**strongSwan project**](https://www.strongswan.org/) and [openfortivpn](https://github.com/adrienverge/openfortivpn) for their open-source VPN engines.
 
-Our development builds on that foundation with FortiClient XML interoperability, connection automation and desktop usability improvements. Original copyright notices are preserved. This repository contains a modified source snapshot with independent Git history.
+Our development builds on that foundation with VPN XML profile interoperability, connection automation and desktop usability improvements. Original copyright notices are preserved. This repository contains a modified source snapshot with independent Git history.
 
 ## License
 
