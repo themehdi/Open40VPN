@@ -30,6 +30,9 @@ rpm -qp --recommends "$rpmfile" | grep -F "gnome-shell-extension-appindicator if
 runuser -u builder -- bash install.sh --rpm "$rpmfile"
 runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
+# Validate a real DNF upgrade from a lower-version CI fixture.
+bash /work/scripts/test-rpm-updater.sh "$rpmfile"
+runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 # Removal must refuse stale tunnel state and preserve data/shared dependencies.
 touch /run/charon.fvl.dns
 if runuser -u builder -- bash uninstall.sh; then

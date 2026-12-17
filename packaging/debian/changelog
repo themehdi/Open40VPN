@@ -1,3 +1,9 @@
+open40vpn (2.7.1-1) unstable; urgency=medium
+
+  * Enable verified in-app RPM updates on Fedora and Rocky Linux.
+
+ -- Mehdi <themehdi@users.noreply.github.com>  Wed, 16 Dec 2026 19:45:00 -0500
+
 open40vpn (2.7.0-1) unstable; urgency=medium
 
   * Add Rocky Linux RPMs and experimental Gentoo Portage installation.

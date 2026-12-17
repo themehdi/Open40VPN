@@ -97,3 +97,135 @@ class StableUpdaterTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Package digest mismatch"):
             self.install("debian-13", [asset("debian-13")], package=b"corrupted")
         self.run_mock.assert_not_called()
+
+
+RPM_TARGETS = {
+    "fedora-44": "1.fc44",
+    "rocky-9": "1.el9",
+    "rocky-10": "1.el10",
+}
+
+
+def rpm_asset(target):
+    name = f"open40vpn-{VERSION}-{RPM_TARGETS[target]}.x86_64.rpm"
+    return {
+        "name": name,
+        "browser_download_url": (
+            f"https://github.com/themehdi/Open40VPN/releases/download/v{VERSION}/{name}"
+        ),
+        "digest": f"sha256:{hashlib.sha256(PACKAGE).hexdigest()}",
+    }
+
+
+class RPMUpdaterTests(unittest.TestCase):
+    def install(
+        self,
+        distro,
+        *,
+        assets=None,
+        package=PACKAGE,
+        release=None,
+        native=None,
+        installed="2.5.2",
+        required=None,
+    ):
+        expected = rpm_asset(distro)
+        release_doc = {
+            "tag_name": f"v{VERSION}",
+            "draft": False,
+            "prerelease": False,
+            "assets": list(map(rpm_asset, RPM_TARGETS)) if assets is None else assets,
+        }
+        self.downloads = []
+        self.native = "0:6.1.0-1.fc44" if native is None else native
+        current = ["open40vpn", installed, "0.1.rpmtest.fc44", "x86_64"]
+
+        def fetch(url, limit):
+            if url.endswith(f"/releases/tags/v{VERSION}"):
+                return json.dumps(release_doc).encode()
+            self.downloads.append(url)
+            return package
+
+        def output(*args):
+            if args[:2] == ("rpm", "--qf"):
+                if "-qp" in args:
+                    return "\n".join(
+                        ["open40vpn", VERSION, release or RPM_TARGETS[distro], "x86_64"]
+                    )
+                return "\n".join(current)
+            if args[:2] == ("rpm", "-qpR"):
+                return required if required is not None else f"strongswan = {self.native}"
+            if args[-1] == "strongswan":
+                return self.native
+            raise AssertionError(args)
+
+        def run(*args):
+            self.assertEqual(args[:4], ("sudo", "dnf", "--exclude=strongswan", "install"))
+            current[1:3] = [VERSION, RPM_TARGETS[distro]]
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(UPDATER, "fetch", side_effect=fetch),
+            patch.object(UPDATER, "output", side_effect=output),
+            patch.object(UPDATER, "ensure_idle"),
+            patch.object(UPDATER, "ensure_ike_idle"),
+            patch.object(UPDATER, "run", side_effect=run) as transaction,
+        ):
+            self.transaction = transaction
+            UPDATER.install_stable(VERSION, distro, Path(tmp))
+            self.assertEqual(Path(transaction.call_args.args[-1]).name, expected["name"])
+            self.assertEqual(self.downloads, [expected["browser_download_url"]])
+
+    def test_selects_fedora_and_both_rocky_majors(self):
+        for target in RPM_TARGETS:
+            with self.subTest(target=target):
+                self.install(target)
+
+    def test_accepts_epochless_zero_epoch_requirement(self):
+        self.install("rocky-9", native="0:6.0.7-1.el9", required="strongswan = 6.0.7-1.el9")
+
+    def test_missing_matching_rpm_never_falls_back_to_other_distro(self):
+        with self.assertRaisesRegex(RuntimeError, "No matching binary"):
+            self.install("rocky-10", assets=[rpm_asset("rocky-9"), asset("debian-13")])
+        self.transaction.assert_not_called()
+        self.assertEqual(self.downloads, [])
+
+    def test_bad_rpm_hash_never_installs(self):
+        with self.assertRaisesRegex(RuntimeError, "Package digest mismatch"):
+            self.install("fedora-44", package=b"corrupted")
+        self.transaction.assert_not_called()
+
+    def test_rpm_metadata_cannot_disagree_with_filename(self):
+        with self.assertRaisesRegex(RuntimeError, "RPM version, distribution"):
+            self.install("rocky-10", release="1.el9")
+        self.transaction.assert_not_called()
+
+    def test_wrong_or_unpinned_native_abi_never_installs(self):
+        for required in ("strongswan = 6.0.0-1.el9", "strongswan >= 6.0.0"):
+            with self.subTest(required=required):
+                with self.assertRaisesRegex(RuntimeError, "different strongSwan"):
+                    self.install("rocky-9", required=required)
+                self.transaction.assert_not_called()
+
+    def test_downgrade_and_same_version_are_refused(self):
+        for installed in (VERSION, "99.0.0"):
+            with self.subTest(installed=installed):
+                with self.assertRaisesRegex(RuntimeError, "not a newer"):
+                    self.install("fedora-44", installed=installed)
+                self.transaction.assert_not_called()
+
+    def test_target_normalizes_rocky_minor_version(self):
+        for version, expected in (("9.9", "rocky-9"), ("10.1", "rocky-10")):
+            with (
+                patch.object(Path, "read_text", return_value=f'ID=rocky\nVERSION_ID="{version}"'),
+                patch.object(UPDATER, "output", return_value="x86_64"),
+            ):
+                self.assertEqual(UPDATER.target(), expected)
+
+    def test_target_refuses_wrong_architecture(self):
+        with (
+            patch.object(Path, "read_text", return_value='ID=fedora\nVERSION_ID="44"'),
+            patch.object(UPDATER, "output", return_value="aarch64"),
+            self.assertRaisesRegex(RuntimeError, "Unsupported architecture"),
+        ):
+            UPDATER.target()

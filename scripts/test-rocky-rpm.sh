@@ -47,6 +47,9 @@ rpm -q open40vpn gnome-shell-extension-appindicator
 rpm -ql gnome-shell-extension-appindicator | grep -Fx /usr/share/gnome-shell/extensions/appindicatorsupport@rgcjonas.gmail.com/metadata.json
 runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
+# Validate a real DNF upgrade from a lower-version CI fixture.
+bash /work/scripts/test-rpm-updater.sh "$rpmfile"
+runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 touch /run/charon.fvl.dns
 if runuser -u builder -- bash uninstall.sh; then
   echo "Uninstall unexpectedly allowed private VPN state" >&2
