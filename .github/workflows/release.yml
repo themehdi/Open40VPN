@@ -115,7 +115,7 @@ jobs:
           docker run --rm --platform linux/amd64 \
             -v "$PWD:/work" -w /work \
             -e TARGET -e PYTHON_MINOR -e TAG \
-            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
+            -e CI=true -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" \
             -e QT_QPA_PLATFORM=offscreen -e PIP_DISABLE_PIP_VERSION_CHECK=1 \
             "$IMAGE" bash -euxo pipefail -c '
               . /etc/os-release
@@ -161,6 +161,12 @@ jobs:
                 (cd dist && sha256sum "$(basename "$NAMED")" > "$(basename "$NAMED").sha256")
               '"'"'
               apt-get -s --no-remove install "/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
+              if [[ "$TAG" == v2.7.2 ]]; then
+                candidate="/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
+                bash scripts/test-package-upgrade.sh prepare "$candidate"
+                apt-get -y --no-remove --no-install-recommends install "$candidate"
+                bash scripts/test-package-upgrade.sh verify "$candidate"
+              fi
             '
 
       - name: Upload distribution-specific package
@@ -191,7 +197,7 @@ jobs:
         run: |
           docker run --rm --platform linux/amd64 \
             -v "$PWD:/work" -w /work \
-            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e TAG \
+            -e CI=true -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e TAG \
             quay.io/fedora/fedora:44 bash scripts/test-fedora-rpm.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -224,7 +230,7 @@ jobs:
         run: |
           docker run --rm --platform linux/amd64 \
             -v "$PWD:/work" -w /work \
-            -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e MAJOR \
+            -e CI=true -e BUILD_UID="$(id -u)" -e BUILD_GID="$(id -g)" -e MAJOR \
             "quay.io/rockylinux/rockylinux:$MAJOR" bash scripts/test-rocky-rpm.sh
       - uses: actions/upload-artifact@v4
         with:
