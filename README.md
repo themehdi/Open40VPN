@@ -6,9 +6,9 @@
 
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
-We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on FortiGate compatibility, modern authentication, connection automation and practical diagnostics.
+We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on interoperability with FortiGate® VPN gateways, modern authentication, connection automation and practical diagnostics.
 
-The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. The client itself does not require a FortiClient EMS license; organizational VPN access and authentication policies still apply.
+The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. Open40VPN is an independent VPN client, not an official Fortinet product. It does not provide FortiClient® Enterprise Management Server (EMS) integration or endpoint-management functionality. Users must comply with their organization's VPN access, authentication and applicable licensing requirements.
 
 [Releases](https://github.com/themehdi/Open40VPN/releases) · [Issues](https://github.com/themehdi/Open40VPN/issues)
 
@@ -46,6 +46,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - [Documentation](#documentation)
 - [Acknowledgments](#acknowledgments)
 - [License](#license)
+- [Trademarks and third-party references](#trademarks-and-third-party-references)
 
 ## Features
 
@@ -413,7 +414,9 @@ Open **Profiles → New profile**, select the VPN type, enter the settings suppl
 
 Open40VPN v2.7.1 supports standard FortiClient XML and Open40VPN password-protected PSK fields. Both import modes have been manually tested.
 
-1. Obtain a readable XML configuration from FortiClient, EMS or your network administrator.
+For the original XML format and VPN configuration fields, see Fortinet's [FortiClient 7.4.3 XML Reference Guide](https://docs.fortinet.com/document/forticlient/7.4.3/xml-reference-guide/387580/introduction) ([PDF](https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/df6871be-fdc9-11ef-b13a-ca4255feedd9/FortiClient_7.4.3_XML_Reference.pdf)). This reference primarily describes the Windows client; Open40VPN supports only the subset of VPN settings described below.
+
+1. Obtain an authorized, readable XML configuration exported from the FortiClient application or EMS, or supplied by your network administrator.
 2. Open **Profiles → Import** and select the XML file.
 3. Review the profile count, gateways and number of protected PSKs in the preview.
 4. Confirm import. Existing profiles are not overwritten.
@@ -522,4 +525,12 @@ Our development builds on that foundation with FortiClient XML interoperability,
 
 [GNU General Public License v3.0 or later](LICENSE).
 
-This independent project is not affiliated with, endorsed by or sponsored by Fortinet. Fortinet, FortiGate and FortiClient are trademarks of their respective owners.
+## Trademarks and third-party references
+
+Open40VPN is an independent, community-developed open-source project. It is not affiliated with, sponsored, endorsed, certified or supported by Fortinet, Inc., and is not an official replacement for its endpoint-management products.
+
+Fortinet®, FortiGate®, FortiClient® and FortiOS® are trademarks of Fortinet, Inc. References to these products and to FortiClient Enterprise Management Server (EMS) are for identification, documentation and interoperability purposes only. No affiliation or authorization is implied. All other third-party trademarks belong to their respective owners.
+
+The [FortiClient 7.4.3 XML Reference Guide](https://docs.fortinet.com/document/forticlient/7.4.3/xml-reference-guide/387580/introduction) and its [PDF edition](https://fortinetweb.s3.amazonaws.com/docs.fortinet.com/v2/attachments/df6871be-fdc9-11ef-b13a-ca4255feedd9/FortiClient_7.4.3_XML_Reference.pdf) are published by Fortinet, Inc. and remain subject to their respective copyright and terms. These external links are provided for technical reference; the Open40VPN license does not apply to Fortinet documentation or proprietary software.
+
+See [Fortinet's trademark guidelines](https://www.fortinet.com/corporate/about-us/contact-us/fortinet-trademark-guidelines) for further information. Compatibility is not a certification or guarantee, and users remain responsible for complying with applicable license terms and organizational security policies.
