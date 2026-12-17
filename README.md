@@ -14,11 +14,16 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 
 > **Development status:** Ubuntu 24.04/26.04, Debian 13, Fedora 44 and Rocky 9 have been tested on Linux desktops. Rocky 10 is CI-verified; Gentoo and selected new features remain experimental. Compatibility depends on gateway configuration and identity policy.
 
+<p align="center">
+  <img src="docs/screenshots/connection.webp" alt="Open40VPN v2.7.1 Connection page showing an example IPsec IKEv2 SAML/SSO profile" width="820" />
+</p>
+
 **Quick links:** [Install](#installation) · [**Uninstall**](#uninstall) · [Software updates](#software-updates) · [Build from source](#build-from-source) · [Releases](https://github.com/themehdi/Open40VPN/releases)
 
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Compatibility](#compatibility)
 - [Installation](#installation)
   - [One-command source installation](#one-command-source-installation)
@@ -56,6 +61,15 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - Optional secure keyring storage of IPsec credentials.
 - Network diagnostics, redacted logs and exportable support reports.
 - In-app updates for packaged Ubuntu, Debian, Fedora 44 and Rocky Linux 9/10 installations, with package verification and explicit administrator authorization.
+
+## Screenshots
+
+Open40VPN v2.7.1 on Ubuntu 24.04 LTS with example VPN profiles. Click either screenshot to view it at full size.
+
+| VPN profiles | Diagnostics |
+| --- | --- |
+| [![VPN profile management, XML import, and encrypted backup](docs/screenshots/profiles.webp)](docs/screenshots/profiles.webp) | [![System and VPN component diagnostics](docs/screenshots/diagnostics.webp)](docs/screenshots/diagnostics.webp) |
+| Manage SSL and IPsec profiles, import XML, and create encrypted backups. | Inspect application, helper and VPN backend information for troubleshooting. |
 
 ## Compatibility
 
