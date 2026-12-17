@@ -2,6 +2,8 @@
 
 **Release: v2.7.1 — [download packages](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.1).**
 
+**New in v2.7.1:** Fedora 44 and Rocky Linux 9/10 now support **About → Check for updates → Download & Install Update**. Existing RPM installations must upgrade to v2.7.1 manually once; future compatible stable RPM updates can be installed from the app.
+
 **Free, open-source SSL VPN and IPsec remote access for Linux.**
 
 We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on FortiGate compatibility, modern authentication, connection automation and practical diagnostics.
@@ -12,7 +14,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 
 > **Development status:** Ubuntu 24.04/26.04, Debian 13, Fedora 44 and Rocky 9 have been tested on Linux desktops. Rocky 10 is CI-verified; Gentoo and selected new features remain experimental. Compatibility depends on gateway configuration and identity policy.
 
-**Quick links:** [Install](#installation) · [**Uninstall**](#uninstall) · [Build from source](#build-from-source) · [Releases](https://github.com/themehdi/Open40VPN/releases)
+**Quick links:** [Install](#installation) · [**Uninstall**](#uninstall) · [Software updates](#software-updates) · [Build from source](#build-from-source) · [Releases](https://github.com/themehdi/Open40VPN/releases)
 
 ## Contents
 
@@ -22,6 +24,9 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
   - [One-command source installation](#one-command-source-installation)
   - [Install the prebuilt `.deb` package](#install-the-prebuilt-deb-package)
   - [Install the Fedora RPM](#install-the-fedora-rpm)
+  - [Rocky Linux 9 and 10 RPMs](#rocky-linux-9-and-10-rpms)
+  - [Gentoo (experimental)](#gentoo-experimental)
+- [Software updates](#software-updates)
 - [Uninstall](#uninstall)
 - [Build from source](#build-from-source)
 - [Getting started](#getting-started)
@@ -50,6 +55,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - Experimental per-profile auto-reconnect, bounded Always Up recovery and auto-connect at desktop login.
 - Optional secure keyring storage of IPsec credentials.
 - Network diagnostics, redacted logs and exportable support reports.
+- In-app updates for packaged Ubuntu, Debian, Fedora 44 and Rocky Linux 9/10 installations, with package verification and explicit administrator authorization.
 
 ## Compatibility
 
@@ -58,9 +64,9 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 | Ubuntu 24.04 LTS amd64 | Primary target |
 | Debian 13 amd64 | Verified: release packages and desktop VPN testing |
 | Ubuntu 26.04 LTS amd64 | Verified: native package builds and successful desktop VPN test |
-| Fedora 44 x86_64 | Native RPM; desktop XML import, IPsec and GNOME tray tested |
-| Rocky Linux 9 x86_64 | Verified: native RPM, desktop IPsec, XML import and tray |
-| Rocky Linux 10 x86_64 | Verified: native RPM build, install, component diagnostics and removal in CI |
+| Fedora 44 x86_64 | Verified: native RPM; desktop XML import, IPsec and GNOME tray tested; automated RPM upgrade passed |
+| Rocky Linux 9 x86_64 | Verified: native RPM, desktop IPsec, XML import and tray; automated RPM upgrade passed |
+| Rocky Linux 10 x86_64 | Verified in CI: native RPM build, install, upgrade, component diagnostics and removal |
 | Gentoo amd64 glibc/systemd | Experimental native Portage source installation; live VPN testing pending |
 | Other Linux distributions | Not supported yet |
 | SSL VPN and IPsec IKEv1/IKEv2 SAML | Existing backend |
@@ -207,13 +213,29 @@ Shared dependencies (strongSwan, systemd-resolved, Python and system libraries) 
 
 ## Rocky Linux 9 and 10 RPMs
 
-Rocky 9.9 was verified in a desktop VM; Rocky 10 is verified through automated build, installation, component detection and removal tests. Download the matching RPM and checksum from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.1).
+Rocky 9.9 was verified in a desktop VM; Rocky 10 is verified through automated build, installation, upgrade, component detection and removal tests. Install or upgrade using the matching prebuilt RPM and its checksum from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.1). Disconnect and completely exit Open40VPN first. CRB and EPEL repositories are required; the installer flag explicitly permits enabling them.
+
+**Rocky Linux 9:**
 
 ```bash
-# Rocky Linux 9 example; use el10 on Rocky Linux 10.
-sha256sum -c open40vpn-2.7.1-1.el9.x86_64.rpm.sha256
-bash open40vpn-install.sh --enable-rocky-repos --rpm ./open40vpn-2.7.1-1.el9.x86_64.rpm
+wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.1/open40vpn-2.7.1-1.el9.x86_64.rpm && \
+  wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.1/open40vpn-2.7.1-1.el9.x86_64.rpm.sha256 && \
+  sha256sum -c open40vpn-2.7.1-1.el9.x86_64.rpm.sha256 && \
+  curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && \
+  bash open40vpn-install.sh --enable-rocky-repos --rpm ./open40vpn-2.7.1-1.el9.x86_64.rpm
 ```
+
+**Rocky Linux 10:**
+
+```bash
+wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.1/open40vpn-2.7.1-1.el10.x86_64.rpm && \
+  wget https://github.com/themehdi/Open40VPN/releases/download/v2.7.1/open40vpn-2.7.1-1.el10.x86_64.rpm.sha256 && \
+  sha256sum -c open40vpn-2.7.1-1.el10.x86_64.rpm.sha256 && \
+  curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && \
+  bash open40vpn-install.sh --enable-rocky-repos --rpm ./open40vpn-2.7.1-1.el10.x86_64.rpm
+```
+
+No local compilation is needed for these prebuilt RPMs. Once v2.7.1 is installed, use the in-app updater for future compatible stable releases.
 
 For prerequisites, exact strongSwan ABI handling, GNOME tray and in-app upgrades, see [Rocky RPM instructions](packaging/rpm/ROCKY.md).
 
@@ -341,7 +363,21 @@ On Ubuntu, Debian, Fedora 44 and Rocky Linux 9/10 packaged installations, in Abo
 
 **Fedora and Rocky Linux:** v2.7.1 adds in-app upgrades using DNF. The updater checks the exact RPM distribution, architecture, package identity, GitHub SHA-256 digest and installed strongSwan version before installation. It does not change the native VPN backend to fit a mismatched RPM. The terminal requests administrator authorization and the app restarts after a successful upgrade. Older RPM installations must manually install v2.7.1 once to gain this feature. Gentoo continues to use the native source installer for upgrades.
 
-This new GUI workflow requires live validation. Automatic checking only notifies; it never installs without confirmation. Source previews are not stable binary releases.
+**How to update:**
+
+1. Disconnect the VPN.
+2. Open **About**, select **Stable releases**, and click **Check for updates**.
+3. Click **Download & Install Update** if a newer matching package is available.
+4. Confirm the update and authorize installation in the terminal. Open40VPN relaunches after successful installation.
+
+| Platform | Packaged in-app update |
+| --- | --- |
+| Ubuntu 24.04 / 26.04 and Debian 13 | APT / DEB |
+| Fedora 44 | DNF / RPM (v2.7.1 or newer) |
+| Rocky Linux 9 / 10 | DNF / RPM (v2.7.1 or newer) |
+| Gentoo | Manual native Portage upgrade |
+
+The Fedora and Rocky CI jobs passed real DNF upgrade transactions using a synthetic prior-version package and verified preservation of native strongSwan and user profiles. Live desktop testing of the new RPM update workflow remains pending. Automatic checking only notifies; it never installs without confirmation. Source previews are not stable binary releases.
 
 ## Getting started
 
