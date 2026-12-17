@@ -109,8 +109,8 @@ app_cpv="$(portageq best_version / net-vpn/open40vpn)"
 if [[ -n $app_cpv ]]; then
   [[ "$(cat "/var/db/pkg/$app_cpv/repository")" == open40vpn-local ]] || die "Existing application belongs to another overlay."
 fi
-if [[ -e "$plugindir/libstrongswan-fvl-forticlient-vid.so" || -L "$plugindir/libstrongswan-fvl-forticlient-vid.so" ]]; then
-  [[ -n $app_cpv ]] && grep -F "obj $plugindir/libstrongswan-fvl-forticlient-vid.so " "/var/db/pkg/$app_cpv/CONTENTS" >/dev/null || die "Foreign Open40VPN plugin."
+if [[ -e "$plugindir/libstrongswan-fvl-gateway-vid.so" || -L "$plugindir/libstrongswan-fvl-gateway-vid.so" ]]; then
+  [[ -n $app_cpv ]] && grep -F "obj $plugindir/libstrongswan-fvl-gateway-vid.so " "/var/db/pkg/$app_cpv/CONTENTS" >/dev/null || die "Foreign Open40VPN plugin."
 fi
 # Portage verifies official source against the Manifest and applies the
 # distro patches. Refuse if the exact installed ebuild has disappeared.
@@ -142,7 +142,7 @@ trap 'rm -rf -- "$staging"' EXIT
 target="$staging/open40vpn-$version"
 mkdir "$target"
 cp -a src pyproject.toml README.md LICENSE CHANGELOG.md packaging native scripts "$target/"
-rm -f "$target/native/fvl-forticlient-vid/"*.so "$target/native/fvl-forticlient-vid/"*.o
+rm -f "$target/native/fvl-gateway-vid/"*.so "$target/native/fvl-gateway-vid/"*.o
 cp -a "${sources[0]%/src/libcharon}/." "$target/strongswan-source"
 # Archive owned by root, with no external symlink-following. Content-based
 # filename lets repeated builds coexist and avoids overwriting distfiles.
@@ -169,7 +169,7 @@ if ((webengine)); then
   grep -qw webengine "/var/db/pkg/net-vpn/open40vpn-$version/USE" || die "Embedded WebEngine was not enabled."
 fi
 test -x /usr/bin/open40vpn && test -x /usr/libexec/open40vpn/vpn-helper
-IPSEC_LIBDIR="$libdir" bash scripts/check-fvl-forticlient-vid-symbols.sh "$plugindir/libstrongswan-fvl-forticlient-vid.so"
+IPSEC_LIBDIR="$libdir" bash scripts/check-fvl-gateway-vid-symbols.sh "$plugindir/libstrongswan-fvl-gateway-vid.so"
 if portageq has_version / gnome-base/gnome-shell; then
   echo "For GNOME tray support, enable the gnome USE flag if needed, log out/in, and run as your regular user:"
   echo "  gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com"

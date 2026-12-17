@@ -38,10 +38,10 @@ jobs:
               rpmfile="$(find dist -maxdepth 1 -name "*.rpm" -print -quit)"
               test -s "$rpmfile"
               rpm -qp --queryformat "%{NAME} %{ARCH}\n" "$rpmfile" | grep -Fx "open40vpn x86_64"
-              rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+              rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
               rpm -qp --recommends "$rpmfile" | grep -F "gnome-shell-extension-appindicator if gnome-shell"
               dnf -y install "./$rpmfile"
-              runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
+              runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
               runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
               rpm -e open40vpn
               test ! -e /usr/bin/open40vpn

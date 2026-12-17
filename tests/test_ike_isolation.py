@@ -224,7 +224,7 @@ def test_system_vici_socket_is_not_the_application_endpoint() -> None:
     assert SYSTEM_VICI_URI not in conf
     assert SYSTEM_VICI_URI not in client
     assert "unix:///run/charon.vici" not in conf
-    assert "fvl-forticlient-vid" not in conf
+    assert "fvl-gateway-vid" not in conf
     assert "unix:///run/charon.vici" not in client
     assert "load_modular = no" in client
     assert "load = vici" in client

@@ -7,7 +7,7 @@ from open40vpn.vpn.ipsec import swanctl
 def test_missing_plugin_directory(tmp_path, monkeypatch):
     monkeypatch.setattr(swanctl, "PLUGINDIR", tmp_path / "missing")
     assert swanctl.charon_plugin_load_list() == ""
-    assert swanctl.charon_plugin_load_list(forticlient_vids=True) == swanctl.PLUGIN_NAME
+    assert swanctl.charon_plugin_load_list(gateway_vids=True) == swanctl.PLUGIN_NAME
 
 
 def test_inventory_excludes_unapproved_plugins(tmp_path, monkeypatch):

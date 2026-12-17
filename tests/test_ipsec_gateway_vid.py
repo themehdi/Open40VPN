@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from open40vpn.diagnostics.checks import check_forticlient_vid_plugin
+from open40vpn.diagnostics.checks import check_gateway_vid_plugin
 from open40vpn.diagnostics.model import CheckStatus
 from open40vpn.helper.ike_ports import free_ike_port_report
 from open40vpn.helper.protocol import (
@@ -28,7 +28,7 @@ from open40vpn.helper.validation import connect_request_from_fields
 from open40vpn.profiles.ipsec import default_ikev2_saml_settings, default_ipsec_settings
 from open40vpn.profiles.model import build_profile
 from open40vpn.vpn.ipsec.detect import IpsecBackendCapabilities
-from open40vpn.vpn.ipsec.forticlient_vid import (
+from open40vpn.vpn.ipsec.gateway_vid import (
     APP_PLUGIN_PATH,
     AUTH_OMIT_PLAN_LOG,
     AUTH_OMITTED_LOG,
@@ -44,6 +44,7 @@ from open40vpn.vpn.ipsec.forticlient_vid import (
     INITIAL_CONTACT_ADDED_LOG,
     INITIAL_CONTACT_NOTIFY_TYPE,
     INITIAL_CONTACT_PLAN_LOG,
+    LEGACY_SYSTEM_PLUGIN_CONF,
     LICENSE_NOTIFY_ADDED_LOG,
     LICENSE_NOTIFY_LENGTH_LOG,
     LICENSE_NOTIFY_MISSING_LOG,
@@ -65,7 +66,7 @@ from open40vpn.vpn.ipsec.forticlient_vid import (
     VID_ENABLED_LOG,
     VID_ENDPOINT_CONTROL,
     plugin_is_installed,
-    should_emit_forticlient_vids,
+    should_emit_gateway_vids,
 )
 from open40vpn.vpn.ipsec.license_info import LICENSE_NOTIFY_TYPE, LicenseInfoFields
 from open40vpn.vpn.ipsec.secrets import IpsecCredentials, build_swanctl_secrets
@@ -74,8 +75,8 @@ from open40vpn.vpn.log_redaction import redact_log_line
 from tests.vpn_fakes import FakeVpnProcess
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_C = ROOT / "native" / "fvl-forticlient-vid" / "fvl_forticlient_vid_plugin.c"
-PLUGIN_MAKEFILE = ROOT / "native" / "fvl-forticlient-vid" / "Makefile"
+PLUGIN_C = ROOT / "native" / "fvl-gateway-vid" / "fvl_gateway_vid_plugin.c"
+PLUGIN_MAKEFILE = ROOT / "native" / "fvl-gateway-vid" / "Makefile"
 SS_SRC = ROOT / "downloads" / "strongswan-5.9.13"
 CP_TYPE_NAME_MAP = {
     "INTERNAL_IP4_ADDRESS": 1,
@@ -270,7 +271,7 @@ def test_c_plugin_repositions_0xf100_after_initial_contact_before_cp() -> None:
     assert "omit_initiator_auth(message)" in ike_auth_block
     assert "get_message_id(message) == 1" in compact
     assert text.count("FVL_LICENSE_NOTIFY_TYPE 61696") == 1
-    assert "add_forticlient_vids" in text
+    assert "add_gateway_vids" in text
     assert "EAP_ONLY_AUTHENTICATION" in text
     assert "IKEV2_MESSAGE_ID_SYNC_SUPPORTED" in text
     assert "add_initial_contact" in text
@@ -369,18 +370,18 @@ def test_c_plugin_contains_the_same_raw_vendor_ids() -> None:
     for raw in FORTICLIENT_IKE_SA_INIT_VIDS:
         assert _c_byte_list(raw) in compact
     assert "ike_sa_init" in compact
-    assert "add_forticlient_vids" in text
+    assert "add_gateway_vids" in text
     assert "sending FortiClient compatibility vendor IDs" in text
     assert "ike_auth" in compact
     assert "plv2_vendor_id" in compact
-    assert "fvl_forticlient_vid_plugin_create" in text
+    assert "fvl_gateway_vid_plugin_create" in text
     assert PLUGIN_MAKEFILE.is_file()
     makefile = PLUGIN_MAKEFILE.read_text(encoding="utf-8")
     config = (PLUGIN_C.parent / "config.h").read_text(encoding="utf-8")
     assert "libstrongswan-$(PLUGIN_NAME).so" in makefile
     assert "/usr/lib/ipsec" in makefile
     assert "check-symbols" in makefile
-    assert "check-fvl-forticlient-vid-symbols.sh" in makefile
+    assert "check-fvl-gateway-vid-symbols.sh" in makefile
     assert "HAVE_EXPLICIT_BZERO" in config
     assert "_DEFAULT_SOURCE" in config
 
@@ -596,8 +597,8 @@ def test_ikev2_sso_defers_child_sa_until_eap_with_stock_strongswan() -> None:
 
 
 def test_vids_enabled_only_for_ikev2_eap_sso() -> None:
-    assert should_emit_forticlient_vids(default_ikev2_saml_settings()) is True
-    assert should_emit_forticlient_vids(default_ipsec_settings()) is False
+    assert should_emit_gateway_vids(default_ikev2_saml_settings()) is True
+    assert should_emit_gateway_vids(default_ipsec_settings()) is False
     ssl = build_profile(name="SSL", gateway="vpn.example.com")
     assert ssl.is_ipsec() is False
     assert ssl.ipsec is None
@@ -608,7 +609,7 @@ def test_private_conf_loads_plugin_only_when_enabled() -> None:
     enabled = build_strongswan_conf(
         vici_socket="/run/charon.fvl.vici",
         cisco_unity=False,
-        forticlient_vids=True,
+        gateway_vids=True,
         license_info_path="/run/charon.fvl.license-info",
     )
     assert PLUGIN_NAME not in disabled
@@ -627,7 +628,7 @@ def test_private_conf_loads_plugin_only_when_enabled() -> None:
     assert "/etc/strongswan.d/charon/*.conf" not in enabled
 
 
-def test_ikev1_runtime_does_not_enable_forticlient_vids(tmp_path: Path) -> None:
+def test_ikev1_runtime_does_not_enable_gateway_vids(tmp_path: Path) -> None:
     from open40vpn.helper.ipsec_runtime import write_ipsec_runtime
 
     files = write_ipsec_runtime(
@@ -653,7 +654,7 @@ def test_ikev1_runtime_does_not_enable_forticlient_vids(tmp_path: Path) -> None:
     assert "eap {" not in secrets
 
 
-def test_ikev2_sso_runtime_enables_forticlient_vids(tmp_path: Path) -> None:
+def test_ikev2_sso_runtime_enables_gateway_vids(tmp_path: Path) -> None:
     from open40vpn.helper.ipsec_runtime import write_ipsec_runtime
 
     uid = "0123456789abcdef0123456789abcdef"
@@ -854,7 +855,7 @@ def test_helper_does_not_enable_vids_for_ikev1(tmp_path: Path) -> None:
     assert CP_REQUEST_REWRITTEN_LOG not in lines
     strongswan = (tmp_path / "run" / "strongswan.conf").read_text(encoding="utf-8")
     assert PLUGIN_NAME not in strongswan
-    assert not (tmp_path / "run" / "forticlient-license-info").exists()
+    assert not (tmp_path / "run" / "gateway-license-info").exists()
     service.disconnect()
 
 
@@ -937,10 +938,10 @@ def test_plugin_paths_stay_isolated() -> None:
     }
     assert APP_PLUGIN_PATH == Path("/usr/libexec/open40vpn/plugins") / PLUGIN_SONAME
     assert SYSTEM_PLUGIN_CONF in {
-        Path("/etc/strongswan.d/charon/fvl-forticlient-vid.conf"),
-        Path("/etc/strongswan/strongswan.d/charon/fvl-forticlient-vid.conf"),
+        Path("/etc/strongswan.d/charon/fvl-gateway-vid.conf"),
+        Path("/etc/strongswan/strongswan.d/charon/fvl-gateway-vid.conf"),
     }
-    assert plugin_is_installed(path=Path("/missing/libstrongswan-fvl-forticlient-vid.so")) is False
+    assert plugin_is_installed(path=Path("/missing/libstrongswan-fvl-gateway-vid.so")) is False
 
 
 def test_diagnostics_scope_and_do_not_leak_secrets() -> None:
@@ -960,14 +961,14 @@ def test_diagnostics_scope_and_do_not_leak_secrets() -> None:
         ipsec=default_ikev2_saml_settings().to_json(),
         use_sso=True,
     )
-    missing = check_forticlient_vid_plugin(sso, path_exists=lambda path: False)
-    present = check_forticlient_vid_plugin(
+    missing = check_gateway_vid_plugin(sso, path_exists=lambda path: False)
+    present = check_gateway_vid_plugin(
         sso,
         path_exists=lambda path: path == str(PLUGINDIR_PATH),
     )
-    ikev1_check = check_forticlient_vid_plugin(ikev1, path_exists=lambda path: False)
-    ssl_check = check_forticlient_vid_plugin(ssl_profile, path_exists=lambda path: False)
-    leaked_conf = check_forticlient_vid_plugin(
+    ikev1_check = check_gateway_vid_plugin(ikev1, path_exists=lambda path: False)
+    ssl_check = check_gateway_vid_plugin(ssl_profile, path_exists=lambda path: False)
+    leaked_conf = check_gateway_vid_plugin(
         sso,
         path_exists=lambda path: path == str(SYSTEM_PLUGIN_CONF),
     )
@@ -984,6 +985,10 @@ def test_diagnostics_scope_and_do_not_leak_secrets() -> None:
     assert ikev1_check.status is CheckStatus.INFO
     assert ssl_check.status is CheckStatus.INFO
     assert leaked_conf.status is CheckStatus.WARNING
+    legacy_conf = check_gateway_vid_plugin(
+        sso, path_exists=lambda path: path == str(LEGACY_SYSTEM_PLUGIN_CONF)
+    )
+    assert legacy_conf.status is CheckStatus.WARNING
     for check in (missing, present, ikev1_check, ssl_check, leaked_conf):
         blob = f"{check.summary} {check.detail} {check.hint}"
         assert "tokenid" not in blob.lower()
@@ -993,20 +998,20 @@ def test_diagnostics_scope_and_do_not_leak_secrets() -> None:
 
 def test_packaging_installs_plugin_without_system_conf() -> None:
     script = (ROOT / "scripts" / "install-dev-helper.sh").read_text(encoding="utf-8")
-    build = (ROOT / "scripts" / "build-fvl-forticlient-vid.sh").read_text(encoding="utf-8")
+    build = (ROOT / "scripts" / "build-fvl-gateway-vid.sh").read_text(encoding="utf-8")
     deb = (ROOT / "scripts" / "build-deb.sh").read_text(encoding="utf-8")
     assert PLUGIN_SONAME in script
     assert PLUGIN_SONAME in build
-    assert "check-fvl-forticlient-vid-symbols.sh" in build
+    assert "check-fvl-gateway-vid-symbols.sh" in build
     assert "check_plugin_symbols" in build
-    assert "build-fvl-forticlient-vid.sh" in script
-    assert "/etc/strongswan.d/charon/fvl-forticlient-vid.conf" in script
+    assert "build-fvl-gateway-vid.sh" in script
+    assert "/etc/strongswan.d/charon/fvl-gateway-vid.conf" in script
     assert "must not exist" in script
     assert "systemctl" not in script
     assert "strongswan-starter" not in script
     assert PLUGIN_SONAME in deb
-    assert "build_package_forticlient_vid" in deb
-    assert "/etc/strongswan.d/charon/fvl-forticlient-vid.conf" in deb
+    assert "build_package_gateway_vid" in deb
+    assert "/etc/strongswan.d/charon/fvl-gateway-vid.conf" in deb
     assert "refusing to ship a system charon plugin conf" in deb
     assert HELPER_VERSION == "0.9.1"
 
@@ -1017,7 +1022,7 @@ def test_packaging_installs_plugin_without_system_conf() -> None:
     not PLUGINDIR_PATH.is_file(),
     reason="FortiClient compatibility plugin is not installed in PLUGINDIR",
 )
-def test_private_charon_loads_installed_forticlient_vid_plugin(tmp_path: Path) -> None:
+def test_private_charon_loads_installed_gateway_vid_plugin(tmp_path: Path) -> None:
     env_ld = os.environ.copy()
     env_ld["LD_LIBRARY_PATH"] = "/usr/lib/ipsec"
     linked = subprocess.run(
@@ -1036,7 +1041,7 @@ def test_private_charon_loads_installed_forticlient_vid_plugin(tmp_path: Path) -
     body = build_strongswan_conf(
         vici_socket=str(vici),
         cisco_unity=False,
-        forticlient_vids=True,
+        gateway_vids=True,
         license_info_path=str(tmp_path / "license-info"),
     ).replace("default = 1", "default = 2")
     conf.write_text(body, encoding="utf-8")
@@ -1062,9 +1067,9 @@ def test_private_charon_loads_installed_forticlient_vid_plugin(tmp_path: Path) -
             os.set_blocking(proc.stdout.fileno(), False)
             output = proc.stdout.read() or ""
         assert "Starting IKE charon daemon" in output
-        assert "plugin 'fvl-forticlient-vid' failed to load" not in output
+        assert "plugin 'fvl-gateway-vid' failed to load" not in output
         assert "undefined symbol: memwipe_noinline" not in output
-        assert "plugin 'fvl-forticlient-vid': loaded successfully" in output
+        assert "plugin 'fvl-gateway-vid': loaded successfully" in output
     finally:
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
@@ -1075,7 +1080,7 @@ def test_private_charon_loads_installed_forticlient_vid_plugin(tmp_path: Path) -
                 proc.wait(timeout=1)
         elif proc.stdout is not None:
             output += proc.stdout.read() or ""
-    assert "plugin 'fvl-forticlient-vid' failed to load" not in output
+    assert "plugin 'fvl-gateway-vid' failed to load" not in output
     assert "undefined symbol: memwipe_noinline" not in output
 
 
@@ -1103,13 +1108,13 @@ def test_native_plugin_builds_against_5_9_13_headers() -> None:
         text=True,
         timeout=10,
     )
-    assert "fvl_forticlient_vid_plugin_create" in symbols.stdout
+    assert "fvl_gateway_vid_plugin_create" in symbols.stdout
     assert re.search(r"U\s+vendor_id_payload_create_data", symbols.stdout)
     assert re.search(r"U\s+notify_payload_create_from_protocol_and_type", symbols.stdout)
     assert re.search(r"U\s+cp_payload_create_type", symbols.stdout)
     assert re.search(r"U\s+configuration_attribute_create_chunk", symbols.stdout)
     assert "memwipe_noinline" not in symbols.stdout
-    checker = ROOT / "scripts" / "check-fvl-forticlient-vid-symbols.sh"
+    checker = ROOT / "scripts" / "check-fvl-gateway-vid-symbols.sh"
     checked = subprocess.run(
         [str(checker), str(so_path)],
         check=False,

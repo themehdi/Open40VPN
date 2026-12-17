@@ -67,8 +67,8 @@ or use the GNOME application menu. Do not run the GUI as root.
 /usr/lib/open40vpn/venv/
 /usr/libexec/open40vpn/vpn-helper
 /usr/libexec/open40vpn/openfortivpn
-/usr/libexec/open40vpn/plugins/libstrongswan-fvl-forticlient-vid.so
-/usr/lib/ipsec/plugins/libstrongswan-fvl-forticlient-vid.so
+/usr/libexec/open40vpn/plugins/libstrongswan-fvl-gateway-vid.so
+/usr/lib/ipsec/plugins/libstrongswan-fvl-gateway-vid.so
 /usr/share/applications/open40vpn.desktop
 /usr/share/icons/hicolor/scalable/apps/open40vpn.svg
 /usr/share/polkit-1/actions/com.open40vpn.policy
@@ -115,7 +115,7 @@ no maintainer scripts that walk user homes.
 - No systemd VPN service
 - No polkit JavaScript `.rules` file and no sudoers `NOPASSWD`
 - No automatic stop or disable of `strongswan-starter`
-- No `/etc/strongswan.d/charon/fvl-forticlient-vid.conf`
+- No `/etc/strongswan.d/charon/fvl-gateway-vid.conf`
 
 ## Uninstall
 

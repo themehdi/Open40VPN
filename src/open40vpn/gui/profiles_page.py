@@ -38,13 +38,13 @@ from open40vpn.gui.ipsec_connect import collect_ipsec_connect_credentials
 from open40vpn.gui.page_container import create_page_scroll_area
 from open40vpn.gui.profile_editor_dialog import ProfileEditorDialog
 from open40vpn.gui.windowing import dialog_parent_for
-from open40vpn.profiles.forticlient_xml import load_xml_import
 from open40vpn.profiles.manager import ProfileManager
 from open40vpn.profiles.model import ConnectionProfile, ProfileNotFoundError
 from open40vpn.profiles.transfer import (
     ProfileTransferError,
     write_exported_profile,
 )
+from open40vpn.profiles.vpn_xml import load_xml_import
 from open40vpn.profiles.xml_psk import XmlPskError, decrypt_psk, requires_password
 from open40vpn.vpn.backend import VpnBackend
 from open40vpn.vpn.models import CONNECTABLE_STATES, ConnectionState, VpnSnapshot
@@ -249,14 +249,14 @@ class ProfilesPage(QWidget):
                 dialog_parent_for(self),
                 "Import profile",
                 "",
-                "VPN profiles (*.json *.xml);;FortiClient XML (*.xml);;"
+                "VPN profiles (*.json *.xml);;VPN XML (*.xml);;"
                 "Profile export (*.json);;All files (*)",
             )
             if not chosen:
                 return None
             path = Path(chosen)
         if path.suffix.lower() == ".xml":
-            return self._import_forticlient_xml(
+            return self._import_vpn_xml(
                 path, interactive=source is None, import_password=import_password
             )
         try:
@@ -282,7 +282,7 @@ class ProfilesPage(QWidget):
         self._feedback.show()
         return profile
 
-    def _import_forticlient_xml(
+    def _import_vpn_xml(
         self, path: Path, *, interactive: bool = True, import_password: str | None = None
     ) -> ConnectionProfile | None:
         """Preview and import profiles; encrypted PSKs go directly to the keyring."""
@@ -295,7 +295,7 @@ class ProfilesPage(QWidget):
             count = sum(value is not None for value in encrypted)
             if interactive:
                 dialog = QMessageBox(dialog_parent_for(self))
-                dialog.setWindowTitle("Import FortiClient XML")
+                dialog.setWindowTitle("Import XML")
                 dialog.setTextFormat(Qt.TextFormat.PlainText)
                 dialog.setText(
                     f"Import {len(payloads)} IKEv2 SAML profiles?\n"

@@ -124,7 +124,7 @@ def _parse_connection(node: ET.Element) -> dict[str, object]:
     return document
 
 
-def load_forticlient_xml(path: Path) -> list[dict[str, object]]:
+def load_vpn_xml(path: Path) -> list[dict[str, object]]:
     """Read only non-secret settings; keep the legacy public API secret-free."""
     documents, _ = load_xml_import(path)
     return documents
@@ -148,7 +148,7 @@ def read_xml_tree(path: Path) -> tuple[ET.Element, list[ET.Element]]:
     try:
         root = ET.fromstring(source)
     except ET.ParseError as exc:
-        raise ProfileTransferError("Invalid or encrypted FortiClient XML.") from exc
+        raise ProfileTransferError("Invalid or encrypted VPN XML.") from exc
     if root.tag == "forticlient_configuration":
         nodes = root.findall("vpn/ipsecvpn/connections/connection")
     elif root.tag == "vpn":

@@ -14,7 +14,7 @@ from open40vpn.helper.protocol import HELPER_VERSION, PROTOCOL_VERSION  # noqa: 
 from open40vpn.updates.components import collect_component_versions  # noqa: E402
 from open40vpn.updates.install_source import detect_install_info  # noqa: E402
 from open40vpn.vpn.ipsec.detect import discover_ipsec_backend  # noqa: E402
-from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed  # noqa: E402
+from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed  # noqa: E402
 
 
 def installed(atom: str) -> str:

@@ -16,11 +16,11 @@ omits initiator AUTH from first IKE_AUTH if a PSK builder adds it.
 from __future__ import annotations
 
 from open40vpn.profiles.ipsec import IpsecSettings
-from open40vpn.vpn.ipsec.forticlient_vid import PLUGIN_NAME, PLUGINDIR
+from open40vpn.vpn.ipsec.gateway_vid import PLUGIN_NAME, PLUGINDIR
 
 # Plugins required for IKEv1 Aggressive PSK+XAuth and IKEv2 EAP-MSCHAPv2+PSK.
 # Names are requested only when the matching libstrongswan-*.so exists, except
-# fvl-forticlient-vid which is always requested on the SSO path.
+# fvl-gateway-vid which is always requested on the SSO path.
 REQUIRED_CHARON_PLUGINS = (
     "openssl",
     "aes",
@@ -183,7 +183,7 @@ def build_strongswan_conf(
     vici_socket: str,
     pid_file: str | None = None,
     cisco_unity: bool = True,
-    forticlient_vids: bool = False,
+    gateway_vids: bool = False,
     license_info_path: str | None = None,
 ) -> str:
     """Private charon config: distro plugins, isolated vici socket, stderr logs.
@@ -198,7 +198,7 @@ def build_strongswan_conf(
     leaves it off; the FortiClient plugin consumes CFG_REPLY split-include
     (INTERNAL_IP4_SUBNET / Unity) and narrows CHILD_SA remote TS locally.
 
-    ``forticlient_vids`` loads the application-owned ``fvl-forticlient-vid``
+    ``gateway_vids`` loads the application-owned ``fvl-gateway-vid``
     plugin for the v1.3 IKEv2 SSO path only. It is not written into
     ``/etc/strongswan.d/charon/``, so system charon does not load it.
     The plugin adds FortiClient Vendor IDs on ``IKE_SA_INIT`` and, on the
@@ -215,7 +215,7 @@ def build_strongswan_conf(
     """
     socket = vici_socket.replace("\\", "\\\\")
     unity = "yes" if cisco_unity else "no"
-    load = charon_plugin_load_list(forticlient_vids=forticlient_vids)
+    load = charon_plugin_load_list(gateway_vids=gateway_vids)
     lines = [
         "charon {",
         "    load_modular = no",
@@ -248,7 +248,7 @@ def build_strongswan_conf(
             "        }",
         ]
     )
-    if forticlient_vids:
+    if gateway_vids:
         lines.extend(
             [
                 f"        {PLUGIN_NAME} {{",
@@ -319,11 +319,11 @@ def build_swanctl_client_conf(*, vici_socket: str) -> str:
     )
 
 
-def charon_plugin_load_list(*, forticlient_vids: bool = False) -> str:
+def charon_plugin_load_list(*, gateway_vids: bool = False) -> str:
     """Return the private charon ``load`` list. Never includes system-only extras."""
     available = _installed_charon_plugins()
     names = [name for name in REQUIRED_CHARON_PLUGINS if name in available]
-    if forticlient_vids and PLUGIN_NAME not in names:
+    if gateway_vids and PLUGIN_NAME not in names:
         names.append(PLUGIN_NAME)
     return " ".join(name for name in names if name not in NEVER_LOAD_CHARON_PLUGINS)
 

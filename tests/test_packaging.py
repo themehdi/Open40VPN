@@ -156,9 +156,9 @@ def test_debian_control_metadata() -> None:
     assert 'OPENFORTIVPN_VERSION="1.24.1"' in script
     assert "apparmor/usr.sbin.swanctl.local" in script
     assert 'SYSTEM_PYTHON="/usr/bin/python3.12"' in script
-    assert "build-fvl-forticlient-vid.sh" in script
-    assert "libstrongswan-fvl-forticlient-vid.so" in script
-    assert "build_package_forticlient_vid" in script
+    assert "build-fvl-gateway-vid.sh" in script
+    assert "libstrongswan-fvl-gateway-vid.so" in script
+    assert "build_package_gateway_vid" in script
     assert "/usr/lib/ipsec/plugins" in script
     assert '"${SYSTEM_PYTHON}" -m venv' in script
     assert "python3.12 -m venv" not in script
@@ -166,7 +166,7 @@ def test_debian_control_metadata() -> None:
     postinst = (ROOT / "packaging" / "debian" / "postinst").read_text(encoding="utf-8")
     postrm = (ROOT / "packaging" / "debian" / "postrm").read_text(encoding="utf-8")
     for text in (postinst, postrm):
-        assert "fvl-forticlient-vid.conf" not in text
+        assert "fvl-gateway-vid.conf" not in text
         assert "/etc/strongswan.conf" not in text
 
 
@@ -201,8 +201,8 @@ def test_dev_helper_install_script_keeps_polkit_path() -> None:
     assert "capabilities" in script
     assert "system strongSwan" in script
     assert "/usr/lib/ipsec/plugins" in script
-    assert "libstrongswan-fvl-forticlient-vid.so" in script
-    assert "/etc/strongswan.d/charon/fvl-forticlient-vid.conf" in script
+    assert "libstrongswan-fvl-gateway-vid.so" in script
+    assert "/etc/strongswan.d/charon/fvl-gateway-vid.conf" in script
     assert "systemctl" not in script
     assert "/home/" not in script
     assert (ROOT / "scripts" / "install-dev-helper.sh").stat().st_mode & 0o111

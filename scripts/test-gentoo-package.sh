@@ -15,8 +15,8 @@ test "$(readlink /usr/libexec/open40vpn/openfortivpn)" == "$(readlink -e -- "$(c
 ss_cpv="$(portageq best_version / net-vpn/strongswan)"
 libdir="$(awk '$1=="sym" && $2 ~ /\/libcharon\.so\.0$/ {sub(/\/libcharon\.so\.0$/, "", $2); print $2}' "/var/db/pkg/$ss_cpv/CONTENTS" | sort -u)"
 plugindir="$(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {sub(/\/libstrongswan-vici\.so$/, "", $2); print $2}' "/var/db/pkg/$ss_cpv/CONTENTS" | sort -u)"
-test -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"
-IPSEC_LIBDIR="$libdir" bash /work/scripts/check-fvl-forticlient-vid-symbols.sh "$plugindir/libstrongswan-fvl-forticlient-vid.so"
+test -e "$plugindir/libstrongswan-fvl-gateway-vid.so"
+IPSEC_LIBDIR="$libdir" bash /work/scripts/check-fvl-gateway-vid-symbols.sh "$plugindir/libstrongswan-fvl-gateway-vid.so"
 runuser -u builder -- /usr/libexec/open40vpn/vpn-helper --version
 read -r interpreter _ < /usr/libexec/open40vpn/vpn-helper
 interpreter="${interpreter#\#!}"
@@ -33,7 +33,7 @@ runuser -u builder -- bash -c 'mkdir -p "$HOME/.config/open40vpn" "$HOME/.config
 runuser -u builder -- bash /work/uninstall.sh
 test ! -e /usr/bin/open40vpn
 test ! -e /usr/libexec/open40vpn/vpn-helper
-test ! -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"
+test ! -e "$plugindir/libstrongswan-fvl-gateway-vid.so"
 test ! -e /home/builder/.config/autostart/open40vpn.desktop
 test -z "$(portageq best_version / net-vpn/open40vpn)"
 test "$(portageq best_version / net-vpn/strongswan)" == "$ss_cpv"

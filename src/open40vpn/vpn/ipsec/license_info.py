@@ -45,7 +45,7 @@ SKIP_MACS = (
     bytes.fromhex("00090f090001"),
     bytes.fromhex("00090ffe0001"),
 )
-LICENSE_INFO_FILENAME = "forticlient-license-info"
+LICENSE_INFO_FILENAME = "gateway-license-info"
 MAX_LICENSE_INFO_BYTES = 4096
 
 

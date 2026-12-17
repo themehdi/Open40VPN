@@ -33,7 +33,7 @@
  * field values.
  */
 
-#include "fvl_forticlient_vid_plugin.h"
+#include "fvl_gateway_vid_plugin.h"
 
 #include <daemon.h>
 #include <encoding/message.h>
@@ -53,10 +53,10 @@
 #include <stddef.h>
 #include <string.h>
 
-typedef struct private_fvl_forticlient_vid_plugin_t private_fvl_forticlient_vid_plugin_t;
+typedef struct private_fvl_gateway_vid_plugin_t private_fvl_gateway_vid_plugin_t;
 
-struct private_fvl_forticlient_vid_plugin_t {
-	fvl_forticlient_vid_plugin_t public;
+struct private_fvl_gateway_vid_plugin_t {
+	fvl_gateway_vid_plugin_t public;
 	listener_t listener;
 	mutex_t *mutex;
 	linked_list_t *unity_include;
@@ -164,7 +164,7 @@ static bool message_has_vid(message_t *message, chunk_t wanted)
 	return found;
 }
 
-static bool add_forticlient_vids(message_t *message)
+static bool add_gateway_vids(message_t *message)
 {
 	unsigned int i;
 	int added = 0;
@@ -341,7 +341,7 @@ static chunk_t load_license_info(void)
 	chunk_t data = chunk_empty;
 
 	path = lib->settings->get_str(lib->settings,
-		"%s.plugins.fvl-forticlient-vid.license_info", NULL, lib->ns);
+		"%s.plugins.fvl-gateway-vid.license_info", NULL, lib->ns);
 	if (path == NULL || path[0] == '\0')
 	{
 		return chunk_empty;
@@ -663,10 +663,10 @@ static void omit_initiator_auth(message_t *message)
 	}
 }
 
-static private_fvl_forticlient_vid_plugin_t *plugin_from_listener(listener_t *listener)
+static private_fvl_gateway_vid_plugin_t *plugin_from_listener(listener_t *listener)
 {
-	return (private_fvl_forticlient_vid_plugin_t*)(((char*)listener) -
-		offsetof(private_fvl_forticlient_vid_plugin_t, listener));
+	return (private_fvl_gateway_vid_plugin_t*)(((char*)listener) -
+		offsetof(private_fvl_gateway_vid_plugin_t, listener));
 }
 
 static void clear_string_list(linked_list_t *list)
@@ -859,7 +859,7 @@ static void join_strings(linked_list_t *list, char *out, size_t out_len)
 	}
 }
 
-static void reset_cfg_state(private_fvl_forticlient_vid_plugin_t *this)
+static void reset_cfg_state(private_fvl_gateway_vid_plugin_t *this)
 {
 	clear_string_list(this->unity_include);
 	clear_string_list(this->rfc_subnet);
@@ -904,7 +904,7 @@ static void copy_list(linked_list_t *src, linked_list_t *dst)
 	enumerator->destroy(enumerator);
 }
 
-static void classify_split(private_fvl_forticlient_vid_plugin_t *this)
+static void classify_split(private_fvl_gateway_vid_plugin_t *this)
 {
 	clear_string_list(this->selected);
 	this->split = FALSE;
@@ -941,7 +941,7 @@ static void classify_split(private_fvl_forticlient_vid_plugin_t *this)
 	}
 }
 
-static void log_cfg_reply(private_fvl_forticlient_vid_plugin_t *this)
+static void log_cfg_reply(private_fvl_gateway_vid_plugin_t *this)
 {
 	char prefixes[512];
 	char servers[256];
@@ -960,7 +960,7 @@ static void log_cfg_reply(private_fvl_forticlient_vid_plugin_t *this)
 		 this->split ? "split" : "full");
 }
 
-static void parse_incoming_cfg_reply(private_fvl_forticlient_vid_plugin_t *this,
+static void parse_incoming_cfg_reply(private_fvl_gateway_vid_plugin_t *this,
 									 message_t *message)
 {
 	enumerator_t *payloads;
@@ -1098,7 +1098,7 @@ static bool narrow_hook(listener_t *listener, ike_sa_t *ike_sa,
 						child_sa_t *child_sa, narrow_hook_t type,
 						linked_list_t *local, linked_list_t *remote)
 {
-	private_fvl_forticlient_vid_plugin_t *this = plugin_from_listener(listener);
+	private_fvl_gateway_vid_plugin_t *this = plugin_from_listener(listener);
 	traffic_selector_t *ts;
 	enumerator_t *enumerator;
 	char *prefix;
@@ -1148,7 +1148,7 @@ static bool narrow_hook(listener_t *listener, ike_sa_t *ike_sa,
 
 static bool ike_updown_hook(listener_t *listener, ike_sa_t *ike_sa, bool up)
 {
-	private_fvl_forticlient_vid_plugin_t *this = plugin_from_listener(listener);
+	private_fvl_gateway_vid_plugin_t *this = plugin_from_listener(listener);
 
 	(void)ike_sa;
 	if (!up)
@@ -1163,7 +1163,7 @@ static bool ike_updown_hook(listener_t *listener, ike_sa_t *ike_sa, bool up)
 static bool message_hook(listener_t *listener, ike_sa_t *ike_sa,
 						 message_t *message, bool incoming, bool plain)
 {
-	private_fvl_forticlient_vid_plugin_t *this = plugin_from_listener(listener);
+	private_fvl_gateway_vid_plugin_t *this = plugin_from_listener(listener);
 	exchange_type_t exchange;
 
 	(void)ike_sa;
@@ -1187,7 +1187,7 @@ static bool message_hook(listener_t *listener, ike_sa_t *ike_sa,
 	exchange = message->get_exchange_type(message);
 	if (exchange == IKE_SA_INIT)
 	{
-		add_forticlient_vids(message);
+		add_gateway_vids(message);
 		return TRUE;
 	}
 	if (exchange == IKE_AUTH && message->get_message_id(message) == 1)
@@ -1203,13 +1203,13 @@ static bool message_hook(listener_t *listener, ike_sa_t *ike_sa,
 }
 
 METHOD(plugin_t, get_name, char*,
-	private_fvl_forticlient_vid_plugin_t *this)
+	private_fvl_gateway_vid_plugin_t *this)
 {
 	(void)this;
-	return "fvl-forticlient-vid";
+	return "fvl-gateway-vid";
 }
 
-static bool plugin_cb(private_fvl_forticlient_vid_plugin_t *this,
+static bool plugin_cb(private_fvl_gateway_vid_plugin_t *this,
 					  plugin_feature_t *feature, bool reg, void *cb_data)
 {
 	(void)feature;
@@ -1226,11 +1226,11 @@ static bool plugin_cb(private_fvl_forticlient_vid_plugin_t *this,
 }
 
 METHOD(plugin_t, get_features, int,
-	private_fvl_forticlient_vid_plugin_t *this, plugin_feature_t *features[])
+	private_fvl_gateway_vid_plugin_t *this, plugin_feature_t *features[])
 {
 	static plugin_feature_t f[] = {
 		PLUGIN_CALLBACK((plugin_feature_callback_t)plugin_cb, NULL),
-		PLUGIN_PROVIDE(CUSTOM, "fvl-forticlient-vid"),
+		PLUGIN_PROVIDE(CUSTOM, "fvl-gateway-vid"),
 	};
 	(void)this;
 	*features = f;
@@ -1238,7 +1238,7 @@ METHOD(plugin_t, get_features, int,
 }
 
 METHOD(plugin_t, destroy, void,
-	private_fvl_forticlient_vid_plugin_t *this)
+	private_fvl_gateway_vid_plugin_t *this)
 {
 	if (this->mutex != NULL)
 	{
@@ -1257,9 +1257,9 @@ METHOD(plugin_t, destroy, void,
 	free(this);
 }
 
-plugin_t *fvl_forticlient_vid_plugin_create()
+plugin_t *fvl_gateway_vid_plugin_create()
 {
-	private_fvl_forticlient_vid_plugin_t *this;
+	private_fvl_gateway_vid_plugin_t *this;
 
 	INIT(this,
 		.public = {

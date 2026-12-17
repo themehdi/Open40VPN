@@ -8,7 +8,7 @@ from pathlib import Path
 from open40vpn.helper.ipsec_runtime import wipe_ipsec_runtime, write_ipsec_runtime
 from open40vpn.profiles.ipsec import default_ikev2_saml_settings, default_ipsec_settings
 from open40vpn.system.ipsec_saml_uid import UID_LENGTH
-from open40vpn.vpn.ipsec.forticlient_vid import (
+from open40vpn.vpn.ipsec.gateway_vid import (
     LICENSE_NOTIFY_ADDED_LOG,
     LICENSE_NOTIFY_LENGTH_LOG,
     LICENSE_NOTIFY_PLAN_LOG,
@@ -156,7 +156,7 @@ def test_ikev1_runtime_does_not_write_license_info(tmp_path: Path) -> None:
         license_fields=_FIELDS,
     )
     assert files.license_info is None
-    assert not (tmp_path / "run" / "forticlient-license-info").exists()
+    assert not (tmp_path / "run" / "gateway-license-info").exists()
     text = files.strongswan_conf.read_text(encoding="utf-8")
     assert "license_info" not in text
     assert "0xF100" not in text

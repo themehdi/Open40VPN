@@ -31,7 +31,7 @@ rpmfile="$PWD/dist/$name"
 test -s "$rpmfile"
 (cd dist && sha256sum -c "$name.sha256")
 rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm\n' "$rpmfile" | grep -Fx "$name"
-rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
 rpm -qp --requires "$rpmfile" | grep -F 'gnome-shell-extension-appindicator if gnome-shell'
 # Prove DNF installs the extension even with weak dependencies disabled.
 # This is a disposable container, not a real GNOME login session.
@@ -45,7 +45,7 @@ runuser -u builder -- bash install.sh --rpm "$rpmfile" | tee /tmp/open40vpn-inst
 grep -F 'gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com' /tmp/open40vpn-install.log
 rpm -q open40vpn gnome-shell-extension-appindicator
 rpm -ql gnome-shell-extension-appindicator | grep -Fx /usr/share/gnome-shell/extensions/appindicatorsupport@rgcjonas.gmail.com/metadata.json
-runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
+runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 # Validate a real DNF upgrade from a lower-version CI fixture.
 bash /work/scripts/test-rpm-updater.sh "$rpmfile"

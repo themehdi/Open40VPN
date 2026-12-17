@@ -13,11 +13,12 @@ BACKUP="${HELPER_PATH}.released"
 POLICY_SRC="${ROOT}/packaging/polkit/com.open40vpn.policy"
 POLICY_DST="/usr/share/polkit-1/actions/com.open40vpn.policy"
 INFO_FILE="${DEV_SRC}/.dev-helper-info"
-PLUGIN_BUILD="${ROOT}/scripts/build-fvl-forticlient-vid.sh"
-PLUGIN_SONAME="libstrongswan-fvl-forticlient-vid.so"
+PLUGIN_BUILD="${ROOT}/scripts/build-fvl-gateway-vid.sh"
+PLUGIN_SONAME="libstrongswan-fvl-gateway-vid.so"
 PLUGINDIR="/usr/lib/ipsec/plugins"
 APP_PLUGIN_DIR="/usr/libexec/${PACKAGE_NAME}/plugins"
-SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-forticlient-vid.conf"
+SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-gateway-vid.conf"
+LEGACY_SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-forticlient-vid.conf"
 
 usage() {
   cat <<EOF
@@ -192,8 +193,8 @@ case "${cmd}" in
     else
       echo "FortiClient VID plugin: missing (${PLUGINDIR}/${PLUGIN_SONAME})"
     fi
-    if [[ -e "${SYSTEM_PLUGIN_CONF}" ]]; then
-      echo "WARNING: system charon plugin conf exists: ${SYSTEM_PLUGIN_CONF}"
+    if [[ -e "${SYSTEM_PLUGIN_CONF}" || -e "${LEGACY_SYSTEM_PLUGIN_CONF}" ]]; then
+      echo "WARNING: system charon compatibility plugin conf exists (current or legacy)"
     else
       echo "System charon plugin conf: absent (expected)"
     fi
@@ -223,8 +224,8 @@ case "${cmd}" in
       exit 1
     fi
     "${PLUGIN_BUILD}" install
-    if [[ -e "${SYSTEM_PLUGIN_CONF}" ]]; then
-      echo "error: ${SYSTEM_PLUGIN_CONF} must not exist" >&2
+    if [[ -e "${SYSTEM_PLUGIN_CONF}" || -e "${LEGACY_SYSTEM_PLUGIN_CONF}" ]]; then
+      echo "error: system charon compatibility plugin conf must not exist (current or legacy)" >&2
       exit 1
     fi
     write_info_file

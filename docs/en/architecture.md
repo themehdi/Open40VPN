@@ -80,14 +80,14 @@ Install locations (also installed by the Ubuntu `.deb`):
 ```text
 /usr/libexec/open40vpn/vpn-helper
 /usr/libexec/open40vpn/openfortivpn
-/usr/libexec/open40vpn/plugins/libstrongswan-fvl-forticlient-vid.so
-/usr/lib/ipsec/plugins/libstrongswan-fvl-forticlient-vid.so
+/usr/libexec/open40vpn/plugins/libstrongswan-fvl-gateway-vid.so
+/usr/lib/ipsec/plugins/libstrongswan-fvl-gateway-vid.so
 /usr/share/polkit-1/actions/com.open40vpn.policy
 ```
 
 The uniquely named FortiClient compatibility plugin is loaded only by this
 application's private IKEv2 SSO charon. There is no
-`/etc/strongswan.d/charon/fvl-forticlient-vid.conf`, so system charon does
+`/etc/strongswan.d/charon/fvl-gateway-vid.conf`, so system charon does
 not load it.
 
 The helper validates every field again, selects an approved backend binary,

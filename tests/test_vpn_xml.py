@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import pytest
 
-from open40vpn.profiles.forticlient_xml import load_forticlient_xml
 from open40vpn.profiles.transfer import ProfileTransferError
+from open40vpn.profiles.vpn_xml import load_vpn_xml
 
 
 def connection(name="Example"):
@@ -31,7 +31,7 @@ def write_xml(tmp_path, body):
 
 def test_bulk_import(tmp_path):
     path = write_xml(tmp_path, "".join(connection(f"Example {i}") for i in range(10)))
-    records = load_forticlient_xml(path)
+    records = load_vpn_xml(path)
     assert len(records) == 10
     profile = records[0]["profile"]
     assert profile["gateway"] == "vpn.example.org"
@@ -45,23 +45,23 @@ def test_bulk_import(tmp_path):
 def test_reject_unsupported_version(tmp_path):
     path = write_xml(tmp_path, connection().replace("<version>2", "<version>1"))
     with pytest.raises(ProfileTransferError):
-        load_forticlient_xml(path)
+        load_vpn_xml(path)
 
 
 def test_reject_dtd(tmp_path):
     path = tmp_path / "evil.xml"
     path.write_text('<!DOCTYPE vpn [<!ENTITY x "test">]><vpn>&x;</vpn>')
     with pytest.raises(ProfileTransferError):
-        load_forticlient_xml(path)
+        load_vpn_xml(path)
 
 
 def test_reject_unsupported_proposal(tmp_path):
     path = write_xml(tmp_path, connection().replace("AES256|SHA256", "UNKNOWN|SHA256"))
     with pytest.raises(ProfileTransferError):
-        load_forticlient_xml(path)
+        load_vpn_xml(path)
 
 
 def test_reject_invalid_batch(tmp_path):
     path = write_xml(tmp_path, connection() + connection().replace("<version>2", "<version>1"))
     with pytest.raises(ProfileTransferError):
-        load_forticlient_xml(path)
+        load_vpn_xml(path)
