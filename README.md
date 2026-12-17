@@ -384,6 +384,14 @@ On Ubuntu, Debian, Fedora 44 and Rocky Linux 9/10 packaged installations, in Abo
 3. Click **Download & Install Update** if a newer matching package is available.
 4. Confirm the update and authorize installation in the terminal. Open40VPN relaunches after successful installation.
 
+**Example: upgrading a DEB installation from v2.6.0 to v2.7.1.**
+
+<p align="center">
+  <a href="docs/screenshots/software-update.webp"><img src="docs/screenshots/software-update.webp" alt="About page showing v2.6.0 installed, v2.7.1 available, and the enabled Download &amp; Install Update button" width="880" /></a>
+</p>
+
+[View the update confirmation dialog](docs/screenshots/update-confirmation.webp). Both screenshots can be opened at full resolution.
+
 | Platform | Packaged in-app update |
 | --- | --- |
 | Ubuntu 24.04 / 26.04 and Debian 13 | APT / DEB |
