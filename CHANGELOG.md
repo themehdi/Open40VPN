@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.2] - 2026-12-17
+
+- Maintenance update for the Linux desktop client and native IPsec compatibility component.
+- Refine the XML profile import interface and update installation documentation.
+- Extend package upgrade checks, including preservation of existing profiles and the native VPN backend.
+- Verify distribution-specific builds and installation checks for Ubuntu, Debian, Fedora, Rocky Linux and experimental Gentoo.
+
 ## [2.7.1] - 2026-12-16
 
 - Enable Download & Install Update in Fedora 44 and Rocky Linux 9/10 RPM installations.

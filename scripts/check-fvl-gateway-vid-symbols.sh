@@ -21,6 +21,9 @@ if ! command -v nm >/dev/null || ! command -v ldd >/dev/null; then
 fi
 
 nm_out="$(nm -D "${PLUGIN}")"
+if ! nm -D --defined-only "${PLUGIN}" | grep -Eq '[[:space:]]T[[:space:]]+fvl_gateway_vid_plugin_create$'; then
+  die "plugin constructor does not match the installed plugin name"
+fi
 if echo "${nm_out}" | grep -Eq '[[:space:]]U[[:space:]]+memwipe_noinline$'; then
   echo "${nm_out}" | grep memwipe >&2 || true
   die "${PLUGIN} has unresolved memwipe_noinline (Ubuntu libstrongswan does not export it)"

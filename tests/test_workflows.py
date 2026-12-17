@@ -80,6 +80,25 @@ def test_release_workflow_builds_candidates_and_gates_publication() -> None:
     assert "open40vpn-${TAG#v}-1.fc44.x86_64.rpm" in publish
 
 
+def test_release_tests_actual_previous_package_upgrades() -> None:
+    root = WORKFLOWS.parent.parent
+    release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    for path in (root / "scripts/test-fedora-rpm.sh", root / "scripts/test-rocky-rpm.sh"):
+        script = path.read_text(encoding="utf-8")
+        assert "test-package-upgrade.sh prepare" in script
+        assert "test-package-upgrade.sh verify" in script
+    assert "test-package-upgrade.sh prepare" in release
+    assert "test-package-upgrade.sh verify" in release
+    script = (root / "scripts/test-package-upgrade.sh").read_text(encoding="utf-8")
+    assert "sha256sum -c" in script
+    assert 'test ! -e "$plugin_dir/$old_plugin"' in script
+    assert 'test -f "$plugin_dir/$new_plugin"' in script
+    assert "ci-upgrade-profile" in script
+    gentoo = (root / "scripts/test-gentoo-preflight.sh").read_text(encoding="utf-8")
+    assert "net-vpn/open40vpn-2.7.1" in gentoo
+    assert "ci-upgrade-profile" in gentoo
+
+
 def test_apt_publish_does_not_trigger_on_release_published() -> None:
     header = _on_block(_apt_publish())
     assert "release:" not in header

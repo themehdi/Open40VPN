@@ -5,5 +5,5 @@ from __future__ import annotations
 
 __all__ = ["APP_NAME", "__version__"]
 
-__version__ = "2.7.1"
+__version__ = "2.7.2"
 APP_NAME = "Open40VPN"
