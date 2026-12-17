@@ -90,7 +90,7 @@ def test_helper_reads_actual_version_without_pkexec(tmp_path: Path, monkeypatch)
     assert platform_info.installed_helper_hello().helper_version is None
 
 
-def test_rpm_install_method_and_manual_updates(monkeypatch) -> None:
+def test_rpm_install_method_and_native_updates(monkeypatch) -> None:
     monkeypatch.setattr("open40vpn.updates.install_source.package_format", lambda: "rpm")
     monkeypatch.setattr(
         "open40vpn.updates.install_source.query_rpm_version", lambda name: RPM_VERSION

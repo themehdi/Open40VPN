@@ -245,8 +245,9 @@ def format_update_instructions(result: UpdateCheckResult, info: InstallInfo) -> 
         )
     elif info.method == "rpm":
         parts.append(
-            "RPM upgrades are manual for now. Download a matching Fedora or Rocky package, "
-            "verify its checksum, disconnect and quit Open40VPN, then install it with DNF."
+            "Use Download & Install Update. Stable releases use a verified matching Fedora "
+            "or Rocky RPM and DNF; development builds compile locally. Disconnect first. "
+            "No uninstall or automatic strongSwan change is required."
         )
     elif info.method == "portage":
         parts.append(

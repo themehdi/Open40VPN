@@ -25,8 +25,8 @@ from open40vpn.metadata import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_application_version_is_2_7_0() -> None:
-    assert __version__ == "2.7.0"
+def test_application_version_is_2_7_1() -> None:
+    assert __version__ == "2.7.1"
 
 
 def test_helper_protocol_is_0_9_1() -> None:
@@ -115,7 +115,7 @@ def test_launcher_script_has_no_shell_injection() -> None:
 def test_debian_control_metadata() -> None:
     control = (ROOT / "packaging" / "debian" / "control").read_text(encoding="utf-8")
     assert "Package: open40vpn" in control
-    assert "Version: 2.7.0-1" in control
+    assert "Version: 2.7.1-1" in control
     assert "1.5.0-1" not in control.split("Depends:", 1)[0]
     assert "1.4.0-1" not in control.split("Depends:", 1)[0]
     assert "1.3.0-1" not in control.split("Depends:", 1)[0]
@@ -146,9 +146,9 @@ def test_debian_control_metadata() -> None:
     assert "keyring" in pyproject
     assert "cryptography" in pyproject
     changelog = (ROOT / "packaging" / "debian" / "changelog").read_text(encoding="utf-8")
-    assert changelog.startswith("open40vpn (2.7.0-1)")
+    assert changelog.startswith("open40vpn (2.7.1-1)")
     script = (ROOT / "scripts" / "build-deb.sh").read_text(encoding="utf-8")
-    assert 'VERSION="2.7.0"' in script
+    assert 'VERSION="2.7.1"' in script
     assert 'REVISION="1"' in script
     assert "import keyring" in script
     assert "QtWebEngineCore, QtWebEngineWidgets" in script

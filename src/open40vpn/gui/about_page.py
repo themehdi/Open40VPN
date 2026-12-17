@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from collections.abc import Callable
 
@@ -52,6 +51,7 @@ from open40vpn.updates.install_source import (
     detect_install_info,
     format_update_instructions,
 )
+from open40vpn.updates.terminal import update_terminal_command
 from open40vpn.vpn.browser import BrowserLauncher, BrowserLaunchError, SystemBrowserLauncher
 
 Checker = Callable[[str], UpdateCheckResult]
@@ -361,7 +361,7 @@ class AboutPage(QWidget):
         self._install_update_button.setEnabled(
             result.status == "update_available"
             and bool(result.latest)
-            and self._install_info.method == "deb"
+            and self._install_info.method in {"deb", "rpm"}
             and self._quit_for_update is not None
         )
         self._update_instructions.setText(format_update_instructions(result, self._install_info))
@@ -381,15 +381,29 @@ class AboutPage(QWidget):
         result = self._update_result
         if result is None or result.status != "update_available" or not result.latest:
             return
-        if self._install_info.method != "deb" or self._quit_for_update is None:
+        if self._install_info.method not in {"deb", "rpm"} or self._quit_for_update is None:
             return
         parent = dialog_parent_for(self)
         if self._can_update is None or not self._can_update():
             QMessageBox.warning(parent, APP_NAME, "Disconnect the VPN before updating.")
             return
-        terminal = shutil.which("x-terminal-emulator")
         runner = "/usr/libexec/open40vpn/update.py"
-        if not terminal or not os.path.isfile(runner):
+        command = update_terminal_command(
+            [
+                "/usr/bin/python3",
+                "-I",
+                runner,
+                "--channel",
+                result.channel,
+                "--version",
+                result.latest,
+                "--revision",
+                result.revision or "",
+                "--wait-pid",
+                str(os.getpid()),
+            ]
+        )
+        if command is None or not os.path.isfile(runner):
             QMessageBox.warning(parent, APP_NAME, "Update runner or terminal is unavailable.")
             return
         answer = QMessageBox.question(
@@ -404,23 +418,7 @@ class AboutPage(QWidget):
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
-            subprocess.Popen(  # noqa: S603
-                [
-                    terminal,
-                    "-e",
-                    "/usr/bin/python3",
-                    runner,
-                    "--channel",
-                    result.channel,
-                    "--version",
-                    result.latest,
-                    "--revision",
-                    result.revision or "",
-                    "--wait-pid",
-                    str(os.getpid()),
-                ],
-                start_new_session=True,
-            )
+            subprocess.Popen(command, start_new_session=True)  # noqa: S603
         except OSError:
             QMessageBox.warning(parent, APP_NAME, "Could not start the update terminal.")
             return

@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.7.1] - 2026-12-16
+
+- Enable Download & Install Update in Fedora 44 and Rocky Linux 9/10 RPM installations.
+- Select and verify the exact distro RPM and GitHub SHA-256 digest; reject downgrades, mismatched ABI and active/recovery VPN state.
+- Support native GNOME/KDE terminal launchers and authorization via DNF.
+- Preserve native strongSwan, user profiles and credentials during in-place updates.
+- Test real DNF upgrade transactions in disposable Fedora and Rocky CI containers.
+- Existing RPM installations older than 2.7.1 need one manual upgrade to obtain the new updater.
+
 ## [2.7.0] - 2026-12-16
 
 - Add native Rocky Linux 9 and 10 RPMs with conditional GNOME AppIndicator dependencies.

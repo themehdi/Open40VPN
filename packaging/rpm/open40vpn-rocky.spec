@@ -19,6 +19,8 @@ Requires: libxkbcommon, libxkbcommon-x11, libX11, libX11-xcb, libXext, libXrende
 Requires: alsa-lib, atk, at-spi2-atk, at-spi2-core, cups-libs, libdrm, nspr, nss, pango
 Requires: pulseaudio-libs, libXcomposite, libXdamage, libXfixes, libXrandr, libXScrnSaver
 Requires: libXtst, libxkbfile, libxshmfence, libstdc++, libgcc
+Requires: sudo, /usr/bin/dnf
+Requires: (ptyxis or gnome-terminal or konsole or xterm)
 Requires: (gnome-shell-extension-appindicator if gnome-shell)
 %description
 Independent desktop VPN client with a private privileged helper, SSL VPN
@@ -44,14 +46,18 @@ plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
 if [ -e "$plugin" ] || [ -L "$plugin" ]; then
     [ "$(rpm -qf --qf '%%{NAME}' "$plugin" 2>/dev/null)" = open40vpn ] || exit 1
 fi
-# Reject live/private recovery state before upgrades.
-if /usr/bin/pgrep -f '^.*python[0-9.]* +(-m +open40vpn|/usr/libexec/open40vpn/vpn-helper)( |$)' >/dev/null; then
-    echo "Disconnect and quit Open40VPN first." >&2
+# Refuse to replace the private helper/plugin if the GUI, helper or
+# recovery state is still active. Recheck at the actual RPM transaction.
+pattern='^([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|^([^[:space:]]*/)?python([0-9]+(\.[0-9]+)*)?[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-m[[:space:]]+open40vpn(\.helper\.main|\.app)?([[:space:]]|$)|([^[:space:]]*/)?(open40vpn|open40vpn-gui|open40vpn-helper)([[:space:]]|$)|/usr/libexec/open40vpn/vpn-helper([[:space:]]|$))|^/usr/libexec/open40vpn/(vpn-helper|openfortivpn)([[:space:]]|$)|^([^[:space:]]*/)?pkexec[[:space:]]+/usr/libexec/open40vpn/vpn-helper([[:space:]]|$)'
+rc=0
+/usr/bin/pgrep -f "$pattern" >/dev/null || rc=$?
+if [ "$rc" != 1 ]; then
+    echo "Disconnect and quit Open40VPN first (or process check failed)." >&2
     exit 1
 fi
-for path in /run/charon.fvl.* /run/openfortivpn.fvl.* /etc/swanctl/open40vpn; do
+for path in /run/charon.fvl.* /run/openfortivpn.fvl.* /etc/swanctl/open40vpn /usr/lib/open40vpn/dev-src /usr/libexec/open40vpn/vpn-helper.released; do
     if [ -e "$path" ] || [ -L "$path" ]; then
-        echo "Private VPN state remains; recover/disconnect first." >&2
+        echo "Private VPN or development state remains; recover/disconnect first." >&2
         exit 1
     fi
 done

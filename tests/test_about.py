@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import time
 
+from PySide6.QtWidgets import QMessageBox
+
 from open40vpn.gui.about_page import AboutPage
 from open40vpn.metadata import (
     ABOUT_LICENSE_TEXT,
@@ -17,6 +19,7 @@ from open40vpn.metadata import (
     __version__,
 )
 from open40vpn.updates.checker import UpdateCheckResult
+from open40vpn.updates.install_source import InstallInfo
 
 RELEASE_URL = f"{PROJECT_URL}/releases/tag/v1.5.0"
 
@@ -132,3 +135,50 @@ def test_about_rejects_disallowed_release_url(qapp) -> None:
     page._view_release_button.click()
     assert opened == []
     page.shutdown_update_thread()
+
+
+def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monkeypatch) -> None:
+    info = InstallInfo("2.7.1", "", "", "rpm", False, rpm_version="2.7.1-1.fc44")
+    launches = []
+    quits = []
+    connected = [True]
+    page = AboutPage(
+        install_info=info,
+        can_update=lambda: not connected[0],
+        quit_for_update=lambda: quits.append(True),
+    )
+    result = UpdateCheckResult(status="update_available", installed="2.7.1", latest="2.7.2")
+    page._apply_result(result)
+    assert page._install_update_button.isEnabled()
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args))
+    monkeypatch.setattr("open40vpn.gui.about_page.os.path.isfile", lambda _path: True)
+    monkeypatch.setattr(
+        "open40vpn.gui.about_page.update_terminal_command",
+        lambda command: ["/usr/bin/ptyxis", "--new-window", "--", *command],
+    )
+    monkeypatch.setattr(
+        "open40vpn.gui.about_page.subprocess.Popen",
+        lambda argv, **kwargs: launches.append((argv, kwargs)),
+    )
+    page._install_update_button.click()
+    assert warnings and not launches and not quits
+    connected[0] = False
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
+    page._install_update_button.click()
+    assert not launches and not quits
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    page._install_update_button.click()
+    assert len(launches) == 1 and quits == [True]
+    argv, kwargs = launches[0]
+    assert argv[:6] == [
+        "/usr/bin/ptyxis",
+        "--new-window",
+        "--",
+        "/usr/bin/python3",
+        "-I",
+        "/usr/libexec/open40vpn/update.py",
+    ]
+    assert argv[argv.index("--version") + 1] == "2.7.2"
+    assert kwargs["start_new_session"] is True
+    page.close()

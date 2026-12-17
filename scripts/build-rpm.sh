@@ -248,7 +248,7 @@ fi
 # Build only private application payload. No maintainer scripts, no service changes.
 find "$STAGING" -type d -exec chmod 0755 {} +
 find "$STAGING" -type f -exec chmod u+rw,go+r,go-w,u-s,g-s {} +
-# The packaged updater currently supports Debian only; Fedora updates are manual.
+# Include the packaged unprivileged native updater in every RPM.
 top="$ROOT/build/rpmbuild"
 mkdir -p "$top"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 if [[ "$ID" == rocky ]]; then
