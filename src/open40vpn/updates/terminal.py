@@ -9,7 +9,9 @@ import shutil
 # Fedora do not necessarily provide the Debian x-terminal-emulator name.
 TERMINALS = (
     ("x-terminal-emulator", ("-e",)),
-    ("ptyxis", ("--new-window", "--")),
+    # A custom command already opens a window; --new-window can also open
+    # an empty shell when Ptyxis is started from a closed state.
+    ("ptyxis", ("--",)),
     ("gnome-terminal", ("--window", "--")),
     ("konsole", ("-e",)),
     ("xterm", ("-e",)),
