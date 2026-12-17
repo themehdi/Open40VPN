@@ -152,8 +152,8 @@ jobs:
                 bash scripts/inspect-deb.sh "$DEB"
                 test "$(dpkg-deb -f "$DEB" X-Open40VPN-Target)" = "$TARGET"
                 dpkg-deb -f "$DEB" Depends | grep -F "python${PYTHON_MINOR},"
-                PLUGIN="native/fvl-forticlient-vid/libstrongswan-fvl-forticlient-vid.so"
-                bash scripts/check-fvl-forticlient-vid-symbols.sh "$PLUGIN"
+                PLUGIN="native/fvl-gateway-vid/libstrongswan-fvl-gateway-vid.so"
+                bash scripts/check-fvl-gateway-vid-symbols.sh "$PLUGIN"
                 LD_LIBRARY_PATH=/usr/lib/ipsec ldd -r "$PLUGIN"
                 test "$(stat -c %s "$DEB")" -le 209715200
                 NAMED="dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef FVL_FORTICLIENT_VID_PLUGIN_H_
-#define FVL_FORTICLIENT_VID_PLUGIN_H_
+#ifndef FVL_GATEWAY_VID_PLUGIN_H_
+#define FVL_GATEWAY_VID_PLUGIN_H_
 
 #include <plugins/plugin.h>
 
-typedef struct fvl_forticlient_vid_plugin_t fvl_forticlient_vid_plugin_t;
+typedef struct fvl_gateway_vid_plugin_t fvl_gateway_vid_plugin_t;
 
 /**
  * Application-owned charon plugin for FortiGate IKEv2 SSO compatibility.
@@ -17,8 +17,8 @@ typedef struct fvl_forticlient_vid_plugin_t fvl_forticlient_vid_plugin_t;
  * split-include narrows CHILD_SA remote TS when FortiGate leaves TSr
  * at 0.0.0.0/0. Loaded only by the private runtime.
  */
-struct fvl_forticlient_vid_plugin_t {
+struct fvl_gateway_vid_plugin_t {
 	plugin_t plugin;
 };
 
-#endif /* FVL_FORTICLIENT_VID_PLUGIN_H_ */
+#endif /* FVL_GATEWAY_VID_PLUGIN_H_ */

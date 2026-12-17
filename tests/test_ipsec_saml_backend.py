@@ -9,7 +9,7 @@ from pathlib import Path
 
 from open40vpn.profiles.ipsec import AUTH_EAP, IKE_V2, default_ipsec_settings
 from open40vpn.profiles.model import build_profile
-from open40vpn.vpn.ipsec.forticlient_vid import EAP_LOCAL_PLAN_LOG
+from open40vpn.vpn.ipsec.gateway_vid import EAP_LOCAL_PLAN_LOG
 from open40vpn.vpn.ipsec.saml_bootstrap import (
     IPSEC_SAML_CONNECT_MESSAGE,
     IPSEC_SAML_HTTP_UNKNOWN_MESSAGE,
@@ -298,7 +298,7 @@ def test_saml_credentials_are_handed_to_ikev2_runtime(tmp_path: Path) -> None:
     assert _TOKEN not in conf
     assert _PSK not in conf
     assert "cisco_unity = no" in strongswan
-    assert "fvl-forticlient-vid {" in strongswan
+    assert "fvl-gateway-vid {" in strongswan
     assert "load = yes" in strongswan
     joined = _joined_logs(harness)
     assert "FortiClient compatibility Vendor IDs enabled for private IKEv2 SSO runtime" in joined

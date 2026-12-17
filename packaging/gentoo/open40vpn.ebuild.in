@@ -44,8 +44,8 @@ BDEPEND="sys-devel/binutils"
 src_compile() {
 	# Portage exports ROOT (usually /); override the Makefile's source-root
 	# variable and keep the mandatory native runtime symbol check enabled.
-	emake -C native/fvl-forticlient-vid \
-		ROOT="${S}" CHECK_SYMBOLS="${S}/scripts/check-fvl-forticlient-vid-symbols.sh" \
+	emake -C native/fvl-gateway-vid \
+		ROOT="${S}" CHECK_SYMBOLS="${S}/scripts/check-fvl-gateway-vid-symbols.sh" \
 		CC="$(tc-getCC)" SS_SRC="${S}/strongswan-source" \
 		STRONGSWAN_VERSION="@SS_UPSTREAM@" IPSEC_LIBDIR="@LIBDIR@" \
 		CFLAGS="${CFLAGS} -fPIC -Wall -Wextra -Werror=incompatible-pointer-types -Werror=implicit-function-declaration" \
@@ -55,7 +55,7 @@ src_compile() {
 }
 
 python_install_all() {
-	local plugin="native/fvl-forticlient-vid/libstrongswan-fvl-forticlient-vid.so"
+	local plugin="native/fvl-gateway-vid/libstrongswan-fvl-gateway-vid.so"
 	insinto "@PLUGINDIR@"
 	doins "${plugin}"
 	insinto /usr/libexec/open40vpn/plugins
@@ -83,10 +83,10 @@ pkg_preinst() {
 	for path in /run/charon.fvl.* /run/openfortivpn.fvl.* /etc/swanctl/open40vpn; do
 		[[ ! -e ${path} && ! -L ${path} ]] || die "Private VPN state remains: ${path}"
 	done
-	if [[ -e @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so || -L @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so ]]; then
+	if [[ -e @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so || -L @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so ]]; then
 		local installed=$(portageq best_version / net-vpn/open40vpn)
 		[[ -n ${installed} ]] || die "Foreign Open40VPN native plugin; investigate ownership."
-		grep -F "obj @PLUGINDIR@/libstrongswan-fvl-forticlient-vid.so " "/var/db/pkg/${installed}/CONTENTS" >/dev/null ||
+		grep -F "obj @PLUGINDIR@/libstrongswan-fvl-gateway-vid.so " "/var/db/pkg/${installed}/CONTENTS" >/dev/null ||
 			die "Installed Open40VPN does not own the native plugin."
 	fi
 }

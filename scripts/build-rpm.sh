@@ -75,9 +75,9 @@ build_package_openfortivpn() {
     || die "packaged openfortivpn is missing --saml-login"
 }
 
-build_package_forticlient_vid() {
-  local soname="libstrongswan-fvl-forticlient-vid.so"
-  local built="${ROOT}/native/fvl-forticlient-vid/${soname}"
+build_package_gateway_vid() {
+  local soname="libstrongswan-fvl-gateway-vid.so"
+  local built="${ROOT}/native/fvl-gateway-vid/${soname}"
   local srpm expected source_dir
   if [[ "$ID" == rocky ]]; then
     source_dir="$(bash "$ROOT/scripts/fetch-rpm-strongswan.sh")"
@@ -103,15 +103,15 @@ build_package_forticlient_vid() {
   if [[ "$ID" == rocky ]]; then
     libs='-L/usr/lib64/strongswan -Wl,-rpath,/usr/lib64/strongswan -l:libcharon.so.0 -l:libstrongswan.so.0'
   fi
-  make -C "${ROOT}/native/fvl-forticlient-vid" clean
-  make -C "${ROOT}/native/fvl-forticlient-vid" SS_SRC="$source_dir" \
+  make -C "${ROOT}/native/fvl-gateway-vid" clean
+  make -C "${ROOT}/native/fvl-gateway-vid" SS_SRC="$source_dir" \
     STRONGSWAN_VERSION="$(rpm -q --qf '%{VERSION}' strongswan)" \
     IPSEC_LIBDIR=/usr/lib64/strongswan \
     LIBS="$libs"
   install -d "${STAGING}/usr/lib64/strongswan/plugins" "${STAGING}/usr/libexec/open40vpn/plugins"
   install -m 0644 "$built" "${STAGING}/usr/lib64/strongswan/plugins/$soname"
   install -m 0644 "$built" "${STAGING}/usr/libexec/open40vpn/plugins/$soname"
-  IPSEC_LIBDIR=/usr/lib64/strongswan bash "${ROOT}/scripts/check-fvl-forticlient-vid-symbols.sh" "$built"
+  IPSEC_LIBDIR=/usr/lib64/strongswan bash "${ROOT}/scripts/check-fvl-gateway-vid-symbols.sh" "$built"
 }
 
 . /etc/os-release
@@ -210,7 +210,7 @@ EOF
 chmod 0755 "${STAGING}/usr/bin/${PACKAGE_NAME}"
 
 build_package_openfortivpn
-build_package_forticlient_vid
+build_package_gateway_vid
 
 {
   echo "#!${VENV_DIR}/bin/python"
@@ -231,7 +231,7 @@ install -m 0644 "${ROOT}/LICENSE" \
 if find "${STAGING}" \( \
     -name '.git' -o -name '.venv' -o -name 'profiles.json' -o \
     -name '*.pem' -o -name '*.key' -o -name '.env' -o \
-    -name 'fvl-forticlient-vid.conf' \
+    -name 'fvl-gateway-vid.conf' \
   \) -print -quit | grep -q .; then
   die "staging directory contains forbidden files"
 fi

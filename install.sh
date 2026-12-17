@@ -173,7 +173,7 @@ if [[ -n ${RPM_RELEASE:-} || $ID == gentoo ]]; then
     echo "Launch open40vpn as your regular desktop user. Profiles and credentials are preserved."
     exit 0
   fi
-  plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+  plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
   if [[ -e $plugin || -L $plugin ]]; then
     [[ "$(rpm -qf --qf '%{NAME}' "$plugin" 2>/dev/null)" == open40vpn ]] ||
       die "A different installation owns the native VPN plugin."
@@ -253,7 +253,7 @@ if [[ "$(dpkg-query -W -f='${db:Status-Status}' charon-systemd 2>/dev/null || tr
   die "charon-systemd is installed. Standalone strongswan-charon is required. Review and explicitly migrate the existing daemon before retrying; no packages were changed."
 fi
 # Do not overwrite a native plugin owned by a different Debian package.
-plugin=/usr/lib/ipsec/plugins/libstrongswan-fvl-forticlient-vid.so
+plugin=/usr/lib/ipsec/plugins/libstrongswan-fvl-gateway-vid.so
 if [[ -e $plugin ]]; then
   owner="$(dpkg-query -S "$plugin" 2>/dev/null || true)"
   [[ $owner == "open40vpn: $plugin" || $owner == "open40vpn:amd64: $plugin" ]] ||

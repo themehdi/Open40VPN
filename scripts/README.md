@@ -42,8 +42,8 @@ GnuPG homedir and never prints the private key. See
 ## Native plugin
 
 ```bash
-./scripts/build-fvl-forticlient-vid.sh build
-./scripts/check-fvl-forticlient-vid-symbols.sh native/fvl-forticlient-vid/libstrongswan-fvl-forticlient-vid.so
+./scripts/build-fvl-gateway-vid.sh build
+./scripts/check-fvl-gateway-vid-symbols.sh native/fvl-gateway-vid/libstrongswan-fvl-gateway-vid.so
 ```
 
 ## Development helper
@@ -56,9 +56,9 @@ sudo ./scripts/install-dev-helper.sh
 Installs this checkout's helper into `/usr/libexec/open40vpn/vpn-helper`
 without changing the polkit action, without setuid, and without modifying
 the system strongSwan daemon. It also builds the application-owned
-FortiClient Vendor ID plugin (`libstrongswan-fvl-forticlient-vid.so`) and
+FortiClient Vendor ID plugin (`libstrongswan-fvl-gateway-vid.so`) and
 installs that uniquely named file into `/usr/lib/ipsec/plugins` **without**
-writing `/etc/strongswan.d/charon/fvl-forticlient-vid.conf`, so Ubuntu's
+writing `/etc/strongswan.d/charon/fvl-gateway-vid.conf`, so Ubuntu's
 system charon does not load it. `status` prints install kind, helper
 version, protocol version, capabilities, and plugin presence. Restore the
 released helper with `sudo ./scripts/install-dev-helper.sh restore`.

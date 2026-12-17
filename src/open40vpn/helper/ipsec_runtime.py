@@ -26,7 +26,7 @@ from open40vpn.helper.ipsec_gateway_route import (
     restore_from_gateway_route_path,
 )
 from open40vpn.profiles.ipsec import IpsecSettings, parse_ipsec_settings
-from open40vpn.vpn.ipsec.forticlient_vid import should_emit_forticlient_vids
+from open40vpn.vpn.ipsec.gateway_vid import should_emit_gateway_vids
 from open40vpn.vpn.ipsec.license_info import (
     LICENSE_INFO_FILENAME,
     LicenseInfoFields,
@@ -158,7 +158,7 @@ def write_ipsec_runtime(
     client_conf_path = runtime_dir / "vici-client.conf"
     secrets_path = runtime_dir / "secrets.conf"
     info_path: Path | None = None
-    if should_emit_forticlient_vids(settings):
+    if should_emit_gateway_vids(settings):
         info_path = license_info_path(runtime_dir)
         info_path.parent.mkdir(parents=True, exist_ok=True)
         fields = license_fields or collect_license_info_fields(
@@ -172,7 +172,7 @@ def write_ipsec_runtime(
             vici_socket=str(vici_socket),
             pid_file=str(pid_file),
             cisco_unity=settings.ike_version != "ikev2",
-            forticlient_vids=should_emit_forticlient_vids(settings),
+            gateway_vids=should_emit_gateway_vids(settings),
             license_info_path=str(info_path) if info_path is not None else None,
         ),
         encoding="utf-8",

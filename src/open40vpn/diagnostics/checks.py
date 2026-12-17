@@ -80,12 +80,13 @@ from open40vpn.vpn.capabilities import (
     default_is_executable,
 )
 from open40vpn.vpn.ipsec.detect import discover_ipsec_backend
-from open40vpn.vpn.ipsec.forticlient_vid import (
+from open40vpn.vpn.ipsec.gateway_vid import (
     GOLDEN_CP_REQUEST_TYPES_TEXT,
+    LEGACY_SYSTEM_PLUGIN_CONF,
     PLUGINDIR_PATH,
     SYSTEM_PLUGIN_CONF,
     plugin_is_installed,
-    should_emit_forticlient_vids,
+    should_emit_gateway_vids,
     system_plugin_conf_present,
 )
 from open40vpn.vpn.models import ConnectionState, VpnSnapshot, state_label
@@ -575,7 +576,7 @@ def check_ipsec_backend(
     )
 
 
-def check_forticlient_vid_plugin(
+def check_gateway_vid_plugin(
     profile: ConnectionProfile | None,
     *,
     path_exists: PathExists | None = None,
@@ -586,7 +587,7 @@ def check_forticlient_vid_plugin(
     system_conf = (
         system_plugin_conf_present()
         if path_exists is None
-        else bool(exists(str(SYSTEM_PLUGIN_CONF)))
+        else any(exists(str(conf)) for conf in (SYSTEM_PLUGIN_CONF, LEGACY_SYSTEM_PLUGIN_CONF))
     )
     detail = (
         f"plugin={PLUGINDIR_PATH}; "
@@ -594,9 +595,9 @@ def check_forticlient_vid_plugin(
         f"system charon plugin conf={'present' if system_conf else 'absent'}"
     )
     settings = profile.ipsec if profile is not None and profile.is_ipsec() else None
-    if settings is None or not should_emit_forticlient_vids(settings):
+    if settings is None or not should_emit_gateway_vids(settings):
         return _check(
-            check_id="vpn.ipsec.forticlient_vid",
+            check_id="vpn.ipsec.gateway_vid",
             label="FortiClient Vendor IDs",
             status=CheckStatus.INFO,
             summary="FortiClient compatibility Vendor IDs are not used for this profile.",
@@ -605,20 +606,20 @@ def check_forticlient_vid_plugin(
         )
     if system_conf:
         return _check(
-            check_id="vpn.ipsec.forticlient_vid",
+            check_id="vpn.ipsec.gateway_vid",
             label="FortiClient Vendor IDs",
             status=CheckStatus.WARNING,
             summary="A system-wide Vendor ID plugin snippet is present.",
             detail=detail,
             hint=(
-                "Remove /etc/strongswan.d/charon/fvl-forticlient-vid.conf "
+                "Review and remove the system-wide compatibility plugin snippet "
                 "so system charon stays unchanged."
             ),
             group=GROUP_VPN,
         )
     if not installed:
         return _check(
-            check_id="vpn.ipsec.forticlient_vid",
+            check_id="vpn.ipsec.gateway_vid",
             label="FortiClient Vendor IDs",
             status=CheckStatus.WARNING,
             summary="FortiClient compatibility Vendor ID plugin is missing.",
@@ -627,7 +628,7 @@ def check_forticlient_vid_plugin(
             group=GROUP_VPN,
         )
     return _check(
-        check_id="vpn.ipsec.forticlient_vid",
+        check_id="vpn.ipsec.gateway_vid",
         label="FortiClient Vendor IDs",
         status=CheckStatus.PASS,
         summary=(

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 # Types FortiGate sends that stock ike_config has no initiator handler for.
-# INTERNAL_IP4_SUBNET is consumed by fvl-forticlient-vid (LIVE-PROVEN).
+# INTERNAL_IP4_SUBNET is consumed by fvl-gateway-vid (LIVE-PROVEN).
 BENIGN_CFG_ATTRIBUTE_TYPES = (
     "INTERNAL_IP4_NETMASK",
     "INTERNAL_IP4_SUBNET",

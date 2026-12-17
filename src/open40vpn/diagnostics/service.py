@@ -18,7 +18,7 @@ from open40vpn.diagnostics.checks import (
     check_certificate_pin,
     check_connection_state,
     check_dns,
-    check_forticlient_vid_plugin,
+    check_gateway_vid_plugin,
     check_helper,
     check_ike_ports,
     check_ipsec_backend,
@@ -186,13 +186,13 @@ class DiagnosticService:
                 ),
             ),
             (
-                "vpn.ipsec.forticlient_vid",
+                "vpn.ipsec.gateway_vid",
                 lambda: add(
                     self._safe(
-                        "vpn.ipsec.forticlient_vid",
+                        "vpn.ipsec.gateway_vid",
                         "FortiClient Vendor IDs",
                         GROUP_VPN,
-                        lambda: check_forticlient_vid_plugin(
+                        lambda: check_gateway_vid_plugin(
                             request.profile,
                             path_exists=self._deps.path_exists,
                         ),

@@ -45,7 +45,7 @@ if [ "$ID-$VERSION_ID" != "fedora-44" ]; then
 fi
 
 # Do not overwrite a foreign native plugin.
-plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+plugin=/usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
 if [ -e "$plugin" ] || [ -L "$plugin" ]; then
     [ "$(rpm -qf --qf '%%{NAME}' "$plugin" 2>/dev/null)" = open40vpn ] || exit 1
 fi
@@ -69,7 +69,7 @@ done
 /usr/bin/open40vpn
 /usr/lib/open40vpn
 /usr/libexec/open40vpn
-/usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+/usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
 /usr/share/applications/open40vpn.desktop
 /usr/share/icons/hicolor/scalable/apps/open40vpn.svg
 /usr/share/polkit-1/actions/com.open40vpn.policy

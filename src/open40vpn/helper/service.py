@@ -104,7 +104,7 @@ from open40vpn.vpn.ipsec.detect import (
     is_approved_charon_path,
     is_approved_swanctl_path,
 )
-from open40vpn.vpn.ipsec.forticlient_vid import (
+from open40vpn.vpn.ipsec.gateway_vid import (
     AUTH_OMIT_PLAN_LOG,
     CP_REQUEST_PLAN_LOG,
     EAP_LOCAL_PLAN_LOG,
@@ -120,7 +120,7 @@ from open40vpn.vpn.ipsec.forticlient_vid import (
     VID_COUNT_LOG,
     VID_ENABLED_LOG,
     plugin_is_installed,
-    should_emit_forticlient_vids,
+    should_emit_gateway_vids,
 )
 from open40vpn.vpn.ipsec.secrets import IpsecCredentials
 from open40vpn.vpn.ipsec.split_include import (
@@ -419,7 +419,7 @@ class HelperService:
             )
         self._fail_if_unrelated_ike_ports()
         runtime_dir = Path(str(self._runtime_dir_factory()))
-        sso = should_emit_forticlient_vids(settings)
+        sso = should_emit_gateway_vids(settings)
         self._capture_gateway_host_route(request.gateway)
         try:
             files = write_ipsec_runtime(

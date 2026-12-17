@@ -54,7 +54,7 @@ def test_release_workflow_builds_candidates_and_gates_publication() -> None:
     assert "ref: ${{ needs.prepare.outputs.sha }}" in text
     assert "scripts/check-version-consistency.py" in text
     assert "scripts/inspect-deb.sh" in text
-    assert "scripts/check-fvl-forticlient-vid-symbols.sh" in text
+    assert "scripts/check-fvl-gateway-vid-symbols.sh" in text
     assert "ldd -r" in text
     assert "APT_SIGNING_KEY" not in text
     assert "APT_SIGNING_PASSPHRASE" not in text

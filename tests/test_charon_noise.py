@@ -13,7 +13,7 @@ from open40vpn.profiles.ipsec import default_ipsec_settings
 from open40vpn.profiles.model import build_profile
 from open40vpn.vpn.ipsec.charon_noise import is_benign_charon_noise
 from open40vpn.vpn.ipsec.detect import IpsecBackendCapabilities
-from open40vpn.vpn.ipsec.forticlient_vid import PLUGINDIR, VID_ENABLED_LOG
+from open40vpn.vpn.ipsec.gateway_vid import PLUGINDIR, VID_ENABLED_LOG
 from open40vpn.vpn.ipsec.secrets import IpsecCredentials
 from open40vpn.vpn.ipsec.swanctl import NEVER_LOAD_CHARON_PLUGINS, charon_plugin_load_list
 from tests.vpn_fakes import FakeVpnProcess, VpnHarness
@@ -31,9 +31,9 @@ def test_benign_cfg_handler_miss_is_narrow() -> None:
 
 
 def test_plugin_load_list_omits_optional_and_dangerous_plugins() -> None:
-    load = charon_plugin_load_list(forticlient_vids=True)
+    load = charon_plugin_load_list(gateway_vids=True)
     tokens = load.split()
-    assert "fvl-forticlient-vid" in tokens
+    assert "fvl-gateway-vid" in tokens
     for name in NEVER_LOAD_CHARON_PLUGINS:
         assert name not in tokens
     if (PLUGINDIR / "libstrongswan-kernel-netlink.so").is_file():
@@ -42,8 +42,8 @@ def test_plugin_load_list_omits_optional_and_dangerous_plugins() -> None:
         assert "eap-mschapv2" in tokens
     if (PLUGINDIR / "libstrongswan-xauth-generic.so").is_file():
         assert "xauth-generic" in tokens
-    ikev1 = charon_plugin_load_list(forticlient_vids=False).split()
-    assert "fvl-forticlient-vid" not in ikev1
+    ikev1 = charon_plugin_load_list(gateway_vids=False).split()
+    assert "fvl-gateway-vid" not in ikev1
 
 
 def test_helper_drops_benign_cfg_noise_but_keeps_real_errors(tmp_path: Path) -> None:

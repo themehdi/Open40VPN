@@ -1,7 +1,7 @@
 # Linux FortiGate IKE_AUTH correlation capture
 
 Research-only diagnostics. This does **not** change VPN runtime behavior,
-the `fvl-forticlient-vid` plugin, AUTH, CP, Notify `0xF100`, Vendor IDs,
+the `fvl-gateway-vid` plugin, AUTH, CP, Notify `0xF100`, Vendor IDs,
 helper protocol, or SAML pre-auth.
 
 The previous AUTH-present ordered first `IKE_AUTH` baseline is a

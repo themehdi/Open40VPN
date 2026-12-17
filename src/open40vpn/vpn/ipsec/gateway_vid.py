@@ -46,7 +46,7 @@ from pathlib import Path
 
 from open40vpn.profiles.ipsec import IpsecSettings
 
-PLUGIN_NAME = "fvl-forticlient-vid"
+PLUGIN_NAME = "fvl-gateway-vid"
 PLUGIN_SONAME = f"libstrongswan-{PLUGIN_NAME}.so"
 DEB_PLUGINDIR = Path("/usr/lib/ipsec/plugins")
 RPM_PLUGINDIR = Path("/usr/lib64/strongswan/plugins")
@@ -67,6 +67,9 @@ SYSTEM_PLUGIN_CONF = (
     if PLUGINDIR == RPM_PLUGINDIR
     else Path(f"/etc/strongswan.d/charon/{PLUGIN_NAME}.conf")
 )
+
+# Detect any stale system-wide snippet from older installations without modifying it.
+LEGACY_SYSTEM_PLUGIN_CONF = SYSTEM_PLUGIN_CONF.with_name("fvl-forticlient-vid.conf")
 
 # Exact raw Vendor ID bytes from the golden FortiClient IKE_SA_INIT.
 VID_CONNECT_LICENSE = bytes.fromhex("4c53427b6d465d1b337bb755a37a7fef")
@@ -146,7 +149,7 @@ LICENSE_INFO_BUILD_FAILED_MESSAGE = (
 )
 
 
-def should_emit_forticlient_vids(settings: IpsecSettings) -> bool:
+def should_emit_gateway_vids(settings: IpsecSettings) -> bool:
     """Return True only for the v1.3 FortiGate IKEv2 SAML/SSO/EAP combo."""
     return settings.allows_saml_preauth()
 
@@ -162,8 +165,8 @@ def plugin_is_installed(*, path: Path | None = None) -> bool:
 
 def system_plugin_conf_present(*, path: Path | None = None) -> bool:
     """Return True if a system-wide plugin snippet exists (must stay absent)."""
-    candidate = path if path is not None else SYSTEM_PLUGIN_CONF
+    candidates = (path,) if path is not None else (SYSTEM_PLUGIN_CONF, LEGACY_SYSTEM_PLUGIN_CONF)
     try:
-        return candidate.exists()
+        return any(candidate.exists() for candidate in candidates)
     except OSError:
         return False

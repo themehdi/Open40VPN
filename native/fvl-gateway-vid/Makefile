@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Out-of-tree charon plugin. Headers come from the matching strongSwan
 # source; the plugin links against the distro libcharon/libstrongswan.
-PLUGIN_NAME = fvl-forticlient-vid
+PLUGIN_NAME = fvl-gateway-vid
 SONAME = libstrongswan-$(PLUGIN_NAME).so
 ROOT ?= $(CURDIR)/../..
 SS_SRC ?= $(ROOT)/downloads/strongswan-5.9.13
@@ -17,19 +17,19 @@ CPPFLAGS += -DFVL_STRONGSWAN_VERSION='"$(STRONGSWAN_VERSION)"' -include $(CURDIR
 LDFLAGS ?= -shared -Wl,-z,relro,-z,now
 LIBS ?= -L/usr/lib/ipsec -lcharon -lstrongswan
 IPSEC_LIBDIR ?= /usr/lib/ipsec
-CHECK_SYMBOLS ?= $(ROOT)/scripts/check-fvl-forticlient-vid-symbols.sh
+CHECK_SYMBOLS ?= $(ROOT)/scripts/check-fvl-gateway-vid-symbols.sh
 
 .PHONY: all clean check-symbols
 
 all: $(SONAME) check-symbols
 
-$(SONAME): fvl_forticlient_vid_plugin.c fvl_forticlient_vid_plugin.h config.h
+$(SONAME): fvl_gateway_vid_plugin.c fvl_gateway_vid_plugin.h config.h
 	@test -d "$(SS_SRC)/src/libcharon" || { \
 		echo "error: matching strongSwan headers not found at $(SS_SRC)" >&2; \
-		echo "Run scripts/build-fvl-forticlient-vid.sh first." >&2; \
+		echo "Run scripts/build-fvl-gateway-vid.sh first." >&2; \
 		exit 1; \
 	}
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ fvl_forticlient_vid_plugin.c $(LIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ fvl_gateway_vid_plugin.c $(LIBS)
 
 check-symbols: $(SONAME)
 	@test -x "$(CHECK_SYMBOLS)" || { \

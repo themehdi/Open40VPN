@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 CORRELATE="${ROOT}/tools/research/linux/correlate_ike_auth_capture.py"
-COLLECTOR="${ROOT}/tools/research/linux/fortigate_debug_collector.py"
+COLLECTOR="${ROOT}/tools/research/linux/firewall_debug_collector.py"
 CAPTURE_ROOT="${ROOT}/docs/research/captures"
 PYTHON_BIN="${PYTHON_BIN:-python3.12}"
 

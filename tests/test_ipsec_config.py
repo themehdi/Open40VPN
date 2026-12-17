@@ -95,7 +95,7 @@ def test_strongswan_conf_isolates_vici_socket() -> None:
     assert "filelog" in conf
     assert "stderr" in conf
     assert "secret" not in conf.lower() or "secret =" not in conf.lower()
-    assert "fvl-forticlient-vid" not in conf
+    assert "fvl-gateway-vid" not in conf
     client = build_swanctl_client_conf(vici_socket="/run/charon.fvl.vici")
     assert "unix:///run/charon.fvl.vici" in client
     assert "unix:///run/charon.vici" not in client
@@ -159,7 +159,7 @@ def test_split_live_layout_writes_apparmor_paths_and_wipes(tmp_path: Path, monke
     assert f"unix://{vici}" in client
     assert "unix:///run/charon.vici" not in client
     assert "cisco_unity = yes" in text
-    assert "fvl-forticlient-vid" not in text
+    assert "fvl-gateway-vid" not in text
     assert "super-psk" not in text
     assert files.secrets.stat().st_mode & 0o777 == 0o600
     for name in SWANCTL_CREDENTIAL_DIRS:
@@ -421,10 +421,10 @@ def test_ikev2_eap_swanctl_uses_mschapv2_and_cartesian_proposals() -> None:
     strongswan = build_strongswan_conf(
         vici_socket="/run/charon.fvl.vici",
         cisco_unity=False,
-        forticlient_vids=True,
+        gateway_vids=True,
     )
     assert "cisco_unity = no" in strongswan
-    assert "fvl-forticlient-vid {" in strongswan
+    assert "fvl-gateway-vid {" in strongswan
     assert "load = yes" in strongswan
     credentials = IpsecCredentials(psk=psk, username=uid, password=token)
     assert token not in repr(credentials)

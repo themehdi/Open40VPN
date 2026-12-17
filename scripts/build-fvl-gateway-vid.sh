@@ -7,12 +7,13 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PLUGIN_DIR="${ROOT}/native/fvl-forticlient-vid"
-PLUGIN_SONAME="libstrongswan-fvl-forticlient-vid.so"
+PLUGIN_DIR="${ROOT}/native/fvl-gateway-vid"
+PLUGIN_SONAME="libstrongswan-fvl-gateway-vid.so"
 PLUGINDIR="/usr/lib/ipsec/plugins"
-CHECK_SYMBOLS="${ROOT}/scripts/check-fvl-forticlient-vid-symbols.sh"
+CHECK_SYMBOLS="${ROOT}/scripts/check-fvl-gateway-vid-symbols.sh"
 APP_PLUGIN_DIR="/usr/libexec/open40vpn/plugins"
-SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-forticlient-vid.conf"
+SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-gateway-vid.conf"
+LEGACY_SYSTEM_PLUGIN_CONF="/etc/strongswan.d/charon/fvl-forticlient-vid.conf"
 
 STRONGSWAN_VERSION="5.9.13"
 STRONGSWAN_URL="https://github.com/strongswan/strongswan/archive/refs/tags/${STRONGSWAN_VERSION}.tar.gz"
@@ -123,8 +124,8 @@ install_plugin() {
   install -m 0644 "${PLUGIN_DIR}/${PLUGIN_SONAME}" "${APP_PLUGIN_DIR}/${PLUGIN_SONAME}"
   install -m 0644 "${PLUGIN_DIR}/${PLUGIN_SONAME}" "${PLUGINDIR}/${PLUGIN_SONAME}"
   check_plugin_symbols "${PLUGINDIR}/${PLUGIN_SONAME}"
-  if [[ -e "${SYSTEM_PLUGIN_CONF}" ]]; then
-    die "refusing to leave system charon plugin conf ${SYSTEM_PLUGIN_CONF}"
+  if [[ -e "${SYSTEM_PLUGIN_CONF}" || -e "${LEGACY_SYSTEM_PLUGIN_CONF}" ]]; then
+    die "refusing to leave system charon compatibility plugin conf (current or legacy)"
   fi
   echo "Installed ${PLUGINDIR}/${PLUGIN_SONAME}"
   echo "Application copy ${APP_PLUGIN_DIR}/${PLUGIN_SONAME}"
@@ -137,7 +138,7 @@ remove_plugin() {
   fi
   rm -f "${PLUGINDIR}/${PLUGIN_SONAME}"
   rm -f "${APP_PLUGIN_DIR}/${PLUGIN_SONAME}"
-  if [[ -e "${SYSTEM_PLUGIN_CONF}" ]]; then
+  if [[ -e "${SYSTEM_PLUGIN_CONF}" || -e "${LEGACY_SYSTEM_PLUGIN_CONF}" ]]; then
     echo "warning: ${SYSTEM_PLUGIN_CONF} exists and was not created by this script" >&2
   fi
   echo "Removed application-owned ${PLUGIN_SONAME} from PLUGINDIR and libexec."

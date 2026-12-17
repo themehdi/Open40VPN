@@ -190,7 +190,7 @@ def test_helper_ipsec_argv_has_no_secrets(tmp_path: Path) -> None:
     assert "remote_ts = 0.0.0.0/0" in conf
     assert "remote_ts = dynamic" not in conf
     assert "cisco_unity = yes" in strongswan
-    assert "fvl-forticlient-vid" not in strongswan
+    assert "fvl-gateway-vid" not in strongswan
     assert "unix://" in strongswan
     assert "charon.vici" in strongswan
     client = (tmp_path / "run" / "vici-client.conf").read_text(encoding="utf-8")
@@ -544,7 +544,7 @@ def test_ikev2_eap_runtime_keeps_private_vici(tmp_path: Path, monkeypatch) -> No
     assert "unix:///run/charon.vici" not in strongswan
     assert "unix:///var/run/charon.vici" not in client
     assert "cisco_unity = no" in strongswan
-    assert "fvl-forticlient-vid {" in strongswan
+    assert "fvl-gateway-vid {" in strongswan
     assert "load = yes" in strongswan
     assert "license_info =" in strongswan
     assert uid not in strongswan

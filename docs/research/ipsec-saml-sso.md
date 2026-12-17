@@ -749,12 +749,12 @@ does not ship `libstrongswan-dev`. Extra plugin search paths are C-only
 mmap `/usr/lib/ipsec/plugins/*.so` but not application `libexec`.
 
 The PoC therefore uses an application-owned out-of-tree plugin
-`fvl-forticlient-vid`, compiled against upstream 5.9.13 headers and
+`fvl-gateway-vid`, compiled against upstream 5.9.13 headers and
 linked to distro `libcharon`. The uniquely named
-`libstrongswan-fvl-forticlient-vid.so` is copied into PLUGINDIR by
+`libstrongswan-fvl-gateway-vid.so` is copied into PLUGINDIR by
 `scripts/install-dev-helper.sh`. No `/etc/strongswan.d/charon/` snippet
 is written, so system charon does not load it. Private
-`/run/charon.fvl.conf` sets `charon.plugins.fvl-forticlient-vid.load = yes`
+`/run/charon.fvl.conf` sets `charon.plugins.fvl-gateway-vid.load = yes`
 **only** for IKEv2 + EAP (v1.3 SSO). IKEv1 PSK/XAuth private charon does
 not mention the plugin.
 
@@ -1174,7 +1174,7 @@ Fortinet CP attributes, extra proposals, or direct UDP/4500 initiation.
 #### Implementation mechanism
 
 The existing application-owned private-charon plugin
-`fvl-forticlient-vid` was **extended** (not a sibling plugin). One
+`fvl-gateway-vid` was **extended** (not a sibling plugin). One
 fail-closed load gate covers both:
 
 1. add the three golden FortiClient Vendor IDs on outbound initiator
@@ -1198,7 +1198,7 @@ patched):
 `N(MSG_ID_SYN_SUP)` / `IKEV2_MESSAGE_ID_SYNC_SUPPORTED` (16420) was
 **not** removed in this A/B. Plugin load remains `load = yes` only in
 `/run/charon.fvl.conf` for the v1.3 IKEv2 + EAP private runtime. No
-`/etc/strongswan.d/charon/fvl-forticlient-vid.conf`. Missing plugin on
+`/etc/strongswan.d/charon/fvl-gateway-vid.conf`. Missing plugin on
 the live IKEv2 SSO path fails closed before charon starts.
 
 Diagnostic (non-secret): `FortiClient compatibility: removed EAP_ONLY
@@ -1236,7 +1236,7 @@ any remaining Linux/golden difference is proven as the cause.
 
 #### Tests
 
-`tests/test_ipsec_forticlient_vid.py` (and related SAML backend /
+`tests/test_ipsec_gateway_vid.py` (and related SAML backend /
 redaction tests) covered: notify type 16417; first outbound initiator
 `IKE_AUTH` scope; `MSG_ID_SYN_SUP` left unmodified for this A/B;
 `IKE_SA_INIT` VIDs unchanged; IKEv1 PSK/XAuth, SSL VPN, and non-SSO
@@ -1271,7 +1271,7 @@ attributes, extra proposals, or direct UDP/4500 initiation.
 
 #### Implementation mechanism
 
-Same `fvl-forticlient-vid` plugin and `listener_t.message()` hook as
+Same `fvl-gateway-vid` plugin and `listener_t.message()` hook as
 §12.6. On outbound plaintext IKEv2 initiator `IKE_AUTH` message ID 1,
 also `remove_payload_at()` for `PLV2_NOTIFY` type
 `IKEV2_MESSAGE_ID_SYNC_SUPPORTED` (16420), then `payload->destroy()`.
@@ -1283,7 +1283,7 @@ isolation are unchanged.
 
 #### Live result (**PROVEN**, `/tmp/fvl-no-msg-id-syn.pcap`)
 
-Private charon loaded `fvl-forticlient-vid`. SAML pre-auth succeeded.
+Private charon loaded `fvl-gateway-vid`. SAML pre-auth succeeded.
 `IKE_SA_INIT` stayed 364 bytes with the three exact FortiClient Vendor
 IDs; FortiGate answered 264 bytes on UDP/500.
 
@@ -1345,7 +1345,7 @@ proposals, or direct UDP/4500 initiation.
 
 #### Implementation mechanism
 
-Same `fvl-forticlient-vid` plugin and `listener_t.message()` hook.
+Same `fvl-gateway-vid` plugin and `listener_t.message()` hook.
 Verified against local strongSwan **5.9.13** headers/source:
 
 - constant `INITIAL_CONTACT = 16384` in `notify_payload.h`
@@ -1362,7 +1362,7 @@ INITIAL_CONTACT to first IKE_AUTH`.
 
 #### Tests
 
-`tests/test_ipsec_forticlient_vid.py` (and related SAML backend /
+`tests/test_ipsec_gateway_vid.py` (and related SAML backend /
 redaction tests) cover: verified 5.9.13 `INITIAL_CONTACT = 16384`;
 empty notify created with `PROTO_NONE` and added only to first
 outbound initiator `IKE_AUTH`; duplicate `INITIAL_CONTACT` is not
@@ -1860,8 +1860,8 @@ The first intended `0xF100` A/B **did not execute**. Private charon
 reported:
 
 ```
-plugin 'fvl-forticlient-vid' failed to load:
-/usr/lib/ipsec/plugins/libstrongswan-fvl-forticlient-vid.so:
+plugin 'fvl-gateway-vid' failed to load:
+/usr/lib/ipsec/plugins/libstrongswan-fvl-gateway-vid.so:
 undefined symbol: memwipe_noinline
 ```
 
@@ -1887,7 +1887,7 @@ FortiGate protocol result.
 After the load fix (`HAVE_EXPLICIT_BZERO`, local `explicit_bzero`,
 `ldd -r` guard), a valid live A/B ran:
 
-- `plugin 'fvl-forticlient-vid': loaded successfully`
+- `plugin 'fvl-gateway-vid': loaded successfully`
 - `IKE_SA_INIT` contained all 3 FortiClient Vendor IDs and was **364**
   bytes; FortiGate replied
 - first `IKE_AUTH` omitted `EAP_ONLY` and `MSG_ID_SYN_SUP`, added
@@ -1946,7 +1946,7 @@ Data path: helper writes the blob mode **0600** to
 are not on argv, not in swanctl.conf, and not in logs. Cleanup uses
 existing `wipe_ipsec_runtime`.
 
-Plugin injection: `fvl-forticlient-vid` `listener_t.message()` on
+Plugin injection: `fvl-gateway-vid` `listener_t.message()` on
 outbound plain initiator IKEv2 `IKE_AUTH` MID=1, after the existing
 notify removals and `INITIAL_CONTACT` add.
 `notify_payload_create_from_protocol_and_type(PLV2_NOTIFY, PROTO_NONE,
@@ -1983,7 +1983,7 @@ empty (length 0).
 
 #### Valid live result
 
-- `plugin 'fvl-forticlient-vid': loaded successfully`
+- `plugin 'fvl-gateway-vid': loaded successfully`
 - `IKE_SA_INIT` contained all 3 FortiClient Vendor IDs and was **364**
   bytes; FortiGate replied with **264** bytes; proposal negotiation
   succeeded; NAT-T switched to UDP/4500

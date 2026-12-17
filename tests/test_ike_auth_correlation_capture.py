@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "research" / "linux" / "capture-ike-auth-correlation.sh"
 CORRELATOR = ROOT / "tools" / "research" / "linux" / "correlate_ike_auth_capture.py"
-PLUGIN = ROOT / "native" / "fvl-forticlient-vid" / "fvl_forticlient_vid_plugin.c"
+PLUGIN = ROOT / "native" / "fvl-gateway-vid" / "fvl_gateway_vid_plugin.c"
 
 PEER = "91.149.212.169"
 CLIENT = "10.91.124.189"
@@ -83,7 +83,7 @@ def _pcap(frames: list[tuple[int, bytes]]) -> bytes:
 
 def test_capture_script_is_diagnostics_only() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
-    collector = (ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py").read_text(
+    collector = (ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py").read_text(
         encoding="utf-8"
     )
     assert "diagnose debug reset" not in text
@@ -101,12 +101,12 @@ def test_capture_script_is_diagnostics_only() -> None:
     assert "pre-shared" not in text.lower()
     assert "IdentityFile" not in text
     assert "BEGIN OPENSSH PRIVATE KEY" not in text
-    assert "fortigate_debug_collector.py" in text
+    assert "firewall_debug_collector.py" in text
     assert "RequestTTY=force" in (
-        ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py"
+        ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py"
     ).read_text(encoding="utf-8")
     assert "-tt" in (
-        ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py"
+        ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py"
     ).read_text(encoding="utf-8")
     assert "assert_ready" in text
     assert "FortiGate debug collector: ACTIVE" in text
@@ -119,7 +119,7 @@ def test_capture_script_is_diagnostics_only() -> None:
 def test_capture_script_does_not_touch_plugin_or_auth() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
     plugin = PLUGIN.read_text(encoding="utf-8")
-    assert "fvl_forticlient_vid_plugin.c" not in text
+    assert "fvl_gateway_vid_plugin.c" not in text
     assert "reposition_license_notify" not in text
     assert "omit_initiator_auth" not in text
     assert "PLV2_AUTH" in plugin
@@ -373,7 +373,7 @@ def test_active_collector_without_ike_lines_is_not_invalid(tmp_path: Path) -> No
 
 
 def test_collector_starts_and_persists_raw_debug(tmp_path: Path) -> None:
-    collector = ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py"
+    collector = ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py"
     log = tmp_path / "fortigate-debug.log"
     status = tmp_path / "fortigate-debug-status.json"
     control = tmp_path / "fg-control"
@@ -428,7 +428,7 @@ def test_collector_starts_and_persists_raw_debug(tmp_path: Path) -> None:
 
 
 def test_collector_death_before_ready_is_failed(tmp_path: Path) -> None:
-    collector = ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py"
+    collector = ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py"
     log = tmp_path / "fortigate-debug.log"
     status = tmp_path / "fortigate-debug-status.json"
     control = tmp_path / "fg-control"
@@ -467,7 +467,7 @@ def test_script_prints_ready_only_after_collector_self_test() -> None:
     die_at = text.index("FortiGate CLI session did not accept debug commands")
     assert die_at < ready_at
     assert "printf 'shutdown" in text or "shutdown\\n" in text
-    collector = (ROOT / "tools" / "research" / "linux" / "fortigate_debug_collector.py").read_text(
+    collector = (ROOT / "tools" / "research" / "linux" / "firewall_debug_collector.py").read_text(
         encoding="utf-8"
     )
     assert "diagnose debug disable" in collector

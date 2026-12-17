@@ -24,11 +24,11 @@ rpmfile="$PWD/dist/open40vpn-${TAG#v}-1.fc44.x86_64.rpm"
 test -s "$rpmfile"
 (cd dist && sha256sum -c "$(basename "$rpmfile").sha256")
 rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpmfile" | grep -Fx "open40vpn-${TAG#v}-1.fc44.x86_64"
-rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-forticlient-vid.so
+rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
 rpm -qp --recommends "$rpmfile" | grep -F "gnome-shell-extension-appindicator if gnome-shell"
 # Exercise the actual user-facing installer, including checksum and native ABI checks.
 runuser -u builder -- bash install.sh --rpm "$rpmfile"
-runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.forticlient_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
+runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 # Validate a real DNF upgrade from a lower-version CI fixture.
 bash /work/scripts/test-rpm-updater.sh "$rpmfile"
