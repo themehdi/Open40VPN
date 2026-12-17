@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QLabel, QMessageBox
 
 from open40vpn.gui.about_page import AboutPage
 from open40vpn.metadata import (
@@ -48,6 +48,12 @@ def test_about_page_metadata(qapp) -> None:
     assert "free and open-source" in ABOUT_LICENSE_TEXT
     assert "not affiliated with, sponsored by, or endorsed by Fortinet" in ABOUT_LICENSE_TEXT
     assert "not affiliated with, sponsored by, or endorsed by Fortinet" in FORTINET_DISCLAIMER
+    description = page.findChild(QLabel, "aboutDescription").text()
+    assert "SSL VPN and IPsec gateways" in description
+    assert "FortiGate" not in description
+    assert "via the VPN gateway" in page.how_it_works_text()
+    assert "FortiGate" not in page.how_it_works_text()
+    assert "FortiGate" in page.findChild(QLabel, "aboutDisclaimer").text()
     assert "privileged helper" in page.how_it_works_text()
     assert "unprivileged" in page.how_it_works_text()
     assert page._ssl_backend.text().startswith("SSL backend:")
