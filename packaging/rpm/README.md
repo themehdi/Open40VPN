@@ -1,6 +1,6 @@
 # Fedora 44 RPM
 
-Open40VPN v2.7.2 supports Fedora 44 x86_64 with native RPM packaging.
+Open40VPN v2.7.3 supports Fedora 44 x86_64 with native RPM packaging.
 The release workflow builds the RPM alongside Ubuntu and Debian packages.
 It verifies the matching signed Fedora strongSwan SRPM, bundled Qt/Python
 environment, openfortivpn, native plugin, package installation, About and
@@ -20,8 +20,8 @@ Clone the repository. As an ordinary desktop user with sudo access:
 
     bash scripts/fedora-build-deps.sh
     bash scripts/build-rpm.sh
-    (cd dist && sha256sum -c open40vpn-2.7.2-1.fc44.x86_64.rpm.sha256)
-    bash install.sh --rpm dist/open40vpn-2.7.2-1.fc44.x86_64.rpm
+    (cd dist && sha256sum -c open40vpn-2.7.3-1.fc44.x86_64.rpm.sha256)
+    bash install.sh --rpm dist/open40vpn-2.7.3-1.fc44.x86_64.rpm
 
 For the exact generated filename, see the build output. Do not disable SELinux
 or stop existing system VPN daemons. Review any conflicts on UDP 500/4500.

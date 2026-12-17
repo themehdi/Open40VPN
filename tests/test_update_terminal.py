@@ -5,7 +5,7 @@ from open40vpn.updates.terminal import update_terminal_command
 
 
 def test_supported_native_terminals_use_separate_argv(monkeypatch) -> None:
-    command = ["/usr/bin/python3", "-I", "/usr/libexec/open40vpn/update.py", "--version", "2.7.2"]
+    command = ["/usr/bin/python3", "-I", "/usr/libexec/open40vpn/update.py", "--version", "2.7.3"]
     expected_terminals = (
         ("x-terminal-emulator", ("-e",)),
         ("ptyxis", ("--",)),
