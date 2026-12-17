@@ -41,9 +41,27 @@ stage="${stages[0]}"
 fetch "$STAGE_BASE/$stage" "$work/stage.tar.xz"
 fetch "$STAGE_BASE/$stage.asc" "$work/stage.tar.xz.asc"
 gpgv --keyring "$work/stage.gpg" "$work/stage.tar.xz.asc" "$work/stage.tar.xz"
-fetch "$SNAPSHOT_BASE/gentoo-latest.tar.xz" "$work/snapshot.tar.xz"
-fetch "$SNAPSHOT_BASE/gentoo-latest.tar.xz.gpgsig" "$work/snapshot.tar.xz.gpgsig"
-gpgv --keyring "$work/snapshot.gpg" "$work/snapshot.tar.xz.gpgsig" "$work/snapshot.tar.xz"
+# The mutable gentoo-latest aliases may rotate independently or be cached
+# by different mirrors. Fetch a matching, date-stamped archive and signature.
+# Try only recent snapshots; never extract a snapshot that fails verification.
+fetch_verified_snapshot() {
+  local days snapshot
+  for days in 1 2 3; do
+    snapshot="gentoo-$(date -u -d "$days days ago" +%Y%m%d).tar.xz"
+    echo "Checking Gentoo repository snapshot: $snapshot"
+    rm -f "$work/snapshot.tar.xz" "$work/snapshot.tar.xz.gpgsig"
+    if fetch "$SNAPSHOT_BASE/$snapshot" "$work/snapshot.tar.xz" &&
+      fetch "$SNAPSHOT_BASE/$snapshot.gpgsig" "$work/snapshot.tar.xz.gpgsig" &&
+      gpgv --keyring "$work/snapshot.gpg" "$work/snapshot.tar.xz.gpgsig" "$work/snapshot.tar.xz"; then
+      echo "Authenticated Gentoo repository snapshot: $snapshot"
+      return 0
+    fi
+    echo "Snapshot unavailable or signature invalid; trying the next recent date." >&2
+  done
+  echo "No recent Gentoo repository snapshot passed signature verification." >&2
+  return 1
+}
+fetch_verified_snapshot
 # Extract only authenticated files. The official repository is mounted read-only.
 mkdir "$work/repo"
 tar -xJf "$work/snapshot.tar.xz" -C "$work/repo" --strip-components=1 --no-same-owner
