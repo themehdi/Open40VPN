@@ -174,6 +174,8 @@ def write_ipsec_runtime(
             cisco_unity=settings.ike_version != "ikev2",
             gateway_vids=should_emit_gateway_vids(settings),
             license_info_path=str(info_path) if info_path is not None else None,
+            ike_fragment_size=settings.ike_fragment_size,
+            route_mtu=settings.route_mtu,
         ),
         encoding="utf-8",
     )

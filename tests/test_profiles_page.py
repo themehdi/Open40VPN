@@ -753,3 +753,40 @@ def test_profiles_page_import_rejects_malformed(
     assert notices
     assert "secret" not in notices[0].lower() or "credentials" in notices[0].lower()
     assert profile_manager.list_profiles() == ()
+
+
+def test_profile_editor_transport_settings(qapp, profile_manager: ProfileManager) -> None:
+    created = profile_manager.add(
+        name="IPsec office",
+        gateway="vpn.example.com",
+        port=500,
+        vpn_type="ipsec",
+        ipsec={
+            **default_ipsec_settings().to_json(),
+            "ike_fragmentation": False,
+            "ike_fragment_size": 1100,
+            "route_mtu": 1280,
+        },
+    )
+    edit = ProfileEditorDialog(profile_manager, created)
+    fragmentation = edit.findChild(QCheckBox, "profileIkeFragmentation")
+    fragment_size = edit.findChild(QSpinBox, "profileIkeFragmentSize")
+    auto_mtu = edit.findChild(QCheckBox, "profileRouteMtuAuto")
+    route_mtu = edit.findChild(QSpinBox, "profileRouteMtu")
+    assert fragmentation is not None and not fragmentation.isChecked()
+    assert fragment_size is not None and not fragment_size.isEnabled()
+    assert fragment_size.value() == 1100
+    assert auto_mtu is not None and not auto_mtu.isChecked()
+    assert route_mtu is not None and route_mtu.isEnabled()
+    assert route_mtu.value() == 1280
+    fragmentation.setChecked(True)
+    assert fragment_size.isEnabled()
+    fragment_size.setValue(1200)
+    auto_mtu.setChecked(True)
+    assert not route_mtu.isEnabled()
+    assert edit.submit() is True
+    saved = profile_manager.get(created.id)
+    assert saved is not None and saved.ipsec is not None
+    assert saved.ipsec.ike_fragmentation is True
+    assert saved.ipsec.ike_fragment_size == 1200
+    assert saved.ipsec.route_mtu == 0

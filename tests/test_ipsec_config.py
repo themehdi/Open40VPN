@@ -23,7 +23,13 @@ from open40vpn.helper.ipsec_runtime import (
     wipe_ipsec_runtime,
     write_ipsec_runtime,
 )
-from open40vpn.profiles.ipsec import default_ikev2_saml_settings, default_ipsec_settings
+from open40vpn.profiles.ipsec import (
+    default_ikev2_saml_settings,
+    default_ipsec_settings,
+    parse_ipsec_settings,
+)
+from open40vpn.profiles.model import build_profile
+from open40vpn.profiles.transfer import export_profile_document, parse_exported_profile
 from open40vpn.vpn.ipsec.commands import (
     STRONGSWAN_CONF_ENV,
     SYSTEM_VICI_URI,
@@ -57,6 +63,7 @@ def test_swanctl_conf_uses_reference_proposals_without_secrets() -> None:
         xauth_id="ada",
     )
     assert "version = 1" in conf
+    assert "fragmentation = yes" in conf
     assert "aggressive = yes" in conf
     assert "local-psk" in conf
     assert "remote-psk" in conf
@@ -83,6 +90,8 @@ def test_strongswan_conf_isolates_vici_socket() -> None:
     assert "swanctl {" in conf
     assert "pidfile = /run/charon.fvl.pid" in conf
     assert "cisco_unity = yes" in conf
+    assert "fragment_size = 1280" in conf
+    assert "mtu =" not in conf
     assert "load_modular = no" in conf
     assert "include /etc/strongswan.d/charon/*.conf" not in conf
     assert "kernel-netlink" in conf
@@ -430,3 +439,81 @@ def test_ikev2_eap_swanctl_uses_mschapv2_and_cartesian_proposals() -> None:
     assert token not in repr(credentials)
     assert uid not in repr(credentials)
     assert psk not in repr(credentials)
+
+
+def test_transport_settings_round_trip() -> None:
+    legacy = default_ikev2_saml_settings().to_json()
+    for key in ("ike_fragmentation", "ike_fragment_size", "route_mtu"):
+        del legacy[key]
+    settings = parse_ipsec_settings(legacy)
+    assert settings.ike_fragmentation is True
+    assert settings.ike_fragment_size == 1280
+    assert settings.route_mtu == 0
+    custom = parse_ipsec_settings(
+        {**legacy, "ike_fragmentation": False, "ike_fragment_size": 1100, "route_mtu": 1280}
+    )
+    assert parse_ipsec_settings(custom.to_json()) == custom
+    assert custom.ike_fragmentation is False
+    assert custom.ike_fragment_size == 1100
+    assert custom.route_mtu == 1280
+    profile = build_profile(
+        name="IPsec office",
+        gateway="vpn.example.com",
+        port=500,
+        vpn_type="ipsec",
+        ipsec=custom.to_json(),
+    )
+    restored = parse_exported_profile(export_profile_document(profile))
+    assert parse_ipsec_settings(restored["ipsec"]) == custom
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("ike_fragmentation", "false"),
+        ("ike_fragment_size", 0),
+        ("ike_fragment_size", 575),
+        ("ike_fragment_size", 9001),
+        ("ike_fragment_size", True),
+        ("ike_fragment_size", "1280"),
+        ("route_mtu", -1),
+        ("route_mtu", 575),
+        ("route_mtu", 9001),
+        ("route_mtu", False),
+        ("route_mtu", "1280"),
+    ],
+)
+def test_invalid_transport_settings(key, value) -> None:
+    with pytest.raises(ValueError):
+        parse_ipsec_settings({key: value})
+
+
+def test_transport_settings_reach_private_runtime(tmp_path: Path) -> None:
+    settings = parse_ipsec_settings(
+        {
+            **default_ipsec_settings().to_json(),
+            "ike_fragmentation": False,
+            "ike_fragment_size": 1100,
+            "route_mtu": 1280,
+        }
+    )
+    files = write_ipsec_runtime(
+        gateway="vpn.example.com",
+        port=500,
+        settings=settings,
+        credentials=IpsecCredentials(psk="test", username="ada", password="test"),
+        runtime_dir=tmp_path,
+    )
+    assert "fragmentation = no" in files.swanctl_conf.read_text(encoding="utf-8")
+    conf = files.strongswan_conf.read_text(encoding="utf-8")
+    assert "fragment_size = 1100" in conf
+    assert "kernel-netlink {\n            mtu = 1280" in conf
+    assert "fragment_size = 1280" not in conf
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"ike_fragment_size": "1280\n"}, {"route_mtu": True}, {"route_mtu": 9001}]
+)
+def test_private_config_rejects_invalid_transport_sizes(kwargs) -> None:
+    with pytest.raises(ValueError):
+        build_strongswan_conf(vici_socket="/run/charon.fvl.vici", **kwargs)

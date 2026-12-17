@@ -15,7 +15,12 @@ omits initiator AUTH from first IKE_AUTH if a PSK builder adds it.
 
 from __future__ import annotations
 
-from open40vpn.profiles.ipsec import IpsecSettings
+from open40vpn.profiles.ipsec import (
+    DEFAULT_IKE_FRAGMENT_SIZE,
+    DEFAULT_IPSEC_ROUTE_MTU,
+    IpsecSettings,
+    validate_packet_size,
+)
 from open40vpn.vpn.ipsec.gateway_vid import PLUGIN_NAME, PLUGINDIR
 
 # Plugins required for IKEv1 Aggressive PSK+XAuth and IKEv2 EAP-MSCHAPv2+PSK.
@@ -93,6 +98,7 @@ def build_swanctl_conf(
     version = "1" if settings.ike_version == "ikev1" else "2"
     aggressive = "yes" if settings.ike_mode == "aggressive" else "no"
     encap = "yes" if settings.nat_traversal else "no"
+    fragmentation = "yes" if settings.ike_fragmentation else "no"
     dpd_delay = f"{settings.dpd_interval}s" if settings.dpd else "0s"
     replay = "32" if settings.replay_detection else "0"
     local_id = _quoted(settings.local_id) if settings.local_id else None
@@ -107,6 +113,7 @@ def build_swanctl_conf(
         "        mobike = no",
         "        unique = replace",
         f"        encap = {encap}",
+        f"        fragmentation = {fragmentation}",
         f"        dpd_delay = {dpd_delay}",
         f"        rekey_time = {settings.phase1_lifetime}s",
         f"        proposals = {settings.phase1_proposal()}",
@@ -185,6 +192,8 @@ def build_strongswan_conf(
     cisco_unity: bool = True,
     gateway_vids: bool = False,
     license_info_path: str | None = None,
+    ike_fragment_size: int = DEFAULT_IKE_FRAGMENT_SIZE,
+    route_mtu: int = DEFAULT_IPSEC_ROUTE_MTU,
 ) -> str:
     """Private charon config: distro plugins, isolated vici socket, stderr logs.
 
@@ -216,6 +225,8 @@ def build_strongswan_conf(
     socket = vici_socket.replace("\\", "\\\\")
     unity = "yes" if cisco_unity else "no"
     load = charon_plugin_load_list(gateway_vids=gateway_vids)
+    fragment_size = validate_packet_size(ike_fragment_size, "IKE fragment size")
+    route_mtu = validate_packet_size(route_mtu, "IPsec route MTU", allow_auto=True)
     lines = [
         "charon {",
         "    load_modular = no",
@@ -223,6 +234,7 @@ def build_strongswan_conf(
         f"    cisco_unity = {unity}",
         "    install_routes = yes",
         "    install_virtual_ip = yes",
+        f"    fragment_size = {fragment_size}",
     ]
     if pid_file:
         pid = pid_file.replace("\\", "\\\\")
@@ -248,6 +260,16 @@ def build_strongswan_conf(
             "        }",
         ]
     )
+    # Only private charon-installed IPsec routes receive the optional MTU.
+    # Do not modify link MTU, system routing or the system strongSwan configuration.
+    if route_mtu:
+        lines.extend(
+            [
+                "        kernel-netlink {",
+                f"            mtu = {route_mtu}",
+                "        }",
+            ]
+        )
     if gateway_vids:
         lines.extend(
             [

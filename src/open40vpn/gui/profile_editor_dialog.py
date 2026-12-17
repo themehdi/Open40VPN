@@ -36,12 +36,15 @@ from open40vpn.profiles.ipsec import (
     AUTH_EAP,
     AUTH_PSK_XAUTH,
     CHILD_PROPOSAL_CHOICES,
+    DEFAULT_IKE_FRAGMENT_SIZE,
     DH_GROUPS,
     IKE_MODE_AGGRESSIVE,
     IKE_MODE_MAIN,
     IKE_PROPOSAL_CHOICES,
     IKE_V1,
     IKE_V2,
+    MAX_IPSEC_PACKET_SIZE,
+    MIN_IPSEC_PACKET_SIZE,
     USER_AUTH_PSK_XAUTH,
     USER_AUTH_PSK_XAUTH_LABEL,
     USER_AUTH_SAML,
@@ -290,6 +293,27 @@ class ProfileEditorDialog(QDialog):
         self._natt = QCheckBox("NAT traversal")
         self._natt.setObjectName("profileNatT")
         self._natt.setChecked(True)
+        self._ike_fragmentation = QCheckBox("Enable IKE fragmentation")
+        self._ike_fragmentation.setObjectName("profileIkeFragmentation")
+        self._ike_fragmentation.setChecked(True)
+        self._ike_fragment_size = QSpinBox()
+        self._ike_fragment_size.setObjectName("profileIkeFragmentSize")
+        self._ike_fragment_size.setRange(MIN_IPSEC_PACKET_SIZE, MAX_IPSEC_PACKET_SIZE)
+        self._ike_fragment_size.setValue(DEFAULT_IKE_FRAGMENT_SIZE)
+        self._ike_fragment_size.setToolTip("Maximum IP datagram size of an IKE fragment.")
+        self._ike_fragmentation.toggled.connect(self._ike_fragment_size.setEnabled)
+        self._route_mtu_auto = QCheckBox("Automatic route MTU")
+        self._route_mtu_auto.setObjectName("profileRouteMtuAuto")
+        self._route_mtu_auto.setChecked(True)
+        self._route_mtu = QSpinBox()
+        self._route_mtu.setObjectName("profileRouteMtu")
+        self._route_mtu.setRange(MIN_IPSEC_PACKET_SIZE, MAX_IPSEC_PACKET_SIZE)
+        self._route_mtu.setValue(DEFAULT_IKE_FRAGMENT_SIZE)
+        self._route_mtu.setEnabled(False)
+        self._route_mtu.setToolTip("MTU on routes installed by the VPN, not on physical adapters.")
+        self._route_mtu_auto.toggled.connect(
+            lambda checked: self._route_mtu.setEnabled(not checked)
+        )
         self._dpd = QCheckBox("Dead Peer Detection")
         self._dpd.setObjectName("profileDpd")
         self._dpd.setChecked(True)
@@ -487,6 +511,10 @@ class ProfileEditorDialog(QDialog):
         transport = self._section("Transport", "profileIpsecTransportBox")
         transport_form = self._compact_form(transport)
         transport_form.addRow(self._natt)
+        transport_form.addRow(self._ike_fragmentation)
+        transport_form.addRow("IKE fragment size (bytes):", self._ike_fragment_size)
+        transport_form.addRow(self._route_mtu_auto)
+        transport_form.addRow("IPsec route MTU (bytes):", self._route_mtu)
         transport_form.addRow(self._local_lan)
 
         right_column = QWidget()
@@ -1028,6 +1056,9 @@ class ProfileEditorDialog(QDialog):
             "pfs_dh_groups": [pfs_dh],
             "phase2_lifetime": self._p2_life.value(),
             "nat_traversal": self._natt.isChecked(),
+            "ike_fragmentation": self._ike_fragmentation.isChecked(),
+            "ike_fragment_size": self._ike_fragment_size.value(),
+            "route_mtu": 0 if self._route_mtu_auto.isChecked() else self._route_mtu.value(),
             "dpd": self._dpd.isChecked(),
             "dpd_interval": self._dpd_interval.value(),
             "replay_detection": self._replay.isChecked(),
@@ -1052,6 +1083,10 @@ class ProfileEditorDialog(QDialog):
             self._set_combo(self._pfs_dh, settings.pfs_dh_group)
             self._p2_life.setValue(settings.phase2_lifetime)
             self._natt.setChecked(settings.nat_traversal)
+            self._ike_fragmentation.setChecked(settings.ike_fragmentation)
+            self._ike_fragment_size.setValue(settings.ike_fragment_size)
+            self._route_mtu_auto.setChecked(settings.route_mtu == 0)
+            self._route_mtu.setValue(settings.route_mtu or DEFAULT_IKE_FRAGMENT_SIZE)
             self._dpd.setChecked(settings.dpd)
             self._dpd_interval.setValue(settings.dpd_interval)
             self._replay.setChecked(settings.replay_detection)

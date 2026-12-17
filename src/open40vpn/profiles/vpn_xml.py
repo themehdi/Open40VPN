@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from open40vpn.profiles.ipsec import default_ikev2_saml_settings
+from open40vpn.profiles.ipsec import default_ikev2_saml_settings, validate_packet_size
 from open40vpn.profiles.transfer import (
     EXPORT_FORMAT,
     EXPORT_VERSION,
@@ -68,7 +68,7 @@ def _proposals(node: ET.Element) -> list[dict[str, str]]:
     return result
 
 
-def _parse_connection(node: ET.Element) -> dict[str, object]:
+def _parse_connection(node: ET.Element, *, route_mtu: int = 0) -> dict[str, object]:
     ike = node.find("ike_settings")
     esp = node.find("ipsec_settings")
     if ike is None or esp is None:
@@ -99,6 +99,9 @@ def _parse_connection(node: ET.Element) -> dict[str, object]:
         pfs_dh_groups=_groups(esp),
         phase2_lifetime=_number(esp, "key_life_seconds"),
         nat_traversal=_flag(ike, "nat_traversal"),
+        ike_fragmentation=_flag(ike, "enable_ike_fragmentation", "1"),
+        # FortiClient's global IPsec MTU is a data-plane setting, not an IKE fragment size.
+        route_mtu=route_mtu,
         dpd=_flag(ike, "dpd"),
         dpd_interval=_number(ike, "dpd_retry_interval", "60"),
         replay_detection=_flag(esp, "replay_detection"),
@@ -164,12 +167,23 @@ def read_xml_tree(path: Path) -> tuple[ET.Element, list[ET.Element]]:
 
 def load_xml_import(path: Path) -> tuple[list[dict[str, object]], list[str | None]]:
     """Return validated profiles and separate Open40VPN ciphertext fields."""
-    _, nodes = read_xml_tree(path)
+    root, nodes = read_xml_tree(path)
+    mtu_paths = {
+        "forticlient_configuration": "vpn/ipsecvpn/options/mtu_size",
+        "vpn": "ipsecvpn/options/mtu_size",
+        "ipsecvpn": "options/mtu_size",
+    }
+    try:
+        route_mtu = validate_packet_size(
+            _number(root, mtu_paths[root.tag], "0"), "IPsec route MTU", allow_auto=True
+        )
+    except ValueError as exc:
+        raise ProfileTransferError(str(exc)) from exc
     documents = []
     encrypted_psks: list[str | None] = []
     for index, node in enumerate(nodes, 1):
         try:
-            documents.append(_parse_connection(node))
+            documents.append(_parse_connection(node, route_mtu=route_mtu))
             # Fortinet and plaintext PSKs remain ignored. Only our tagged format is accepted.
             fields = node.findall("ike_settings/auth_data/preshared_key")
             candidates = [

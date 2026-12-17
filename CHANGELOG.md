@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] — planned v2.7.4
+
+- Add per-profile IKE fragmentation and fragment-size controls, preserving existing defaults.
+- Support optional IPsec route MTU and import the global IPsec MTU and per-profile fragmentation flag from VPN XML.
+- Preserve automatic route MTU for existing profiles; apply custom MTU only to routes installed by the private strongSwan daemon.
+
 ## [2.7.3] - 2026-12-17
 
 - Fix an extra terminal window appearing during in-app software updates on Fedora desktops using Ptyxis.

@@ -69,6 +69,10 @@ ADDR_MANUAL = "manual"
 ADDRESS_ASSIGNMENTS = frozenset({ADDR_MODECONFIG, ADDR_MANUAL})
 
 DEFAULT_SAML_PORT = 1001
+DEFAULT_IKE_FRAGMENT_SIZE = 1280
+DEFAULT_IPSEC_ROUTE_MTU = 0  # Automatic: leave the kernel route MTU unset.
+MIN_IPSEC_PACKET_SIZE = 576
+MAX_IPSEC_PACKET_SIZE = 9000
 
 ENCRYPTION_ALGORITHMS = ("aes128", "aes192", "aes256")
 INTEGRITY_ALGORITHMS = ("sha1", "sha256", "sha384", "sha512")
@@ -137,6 +141,9 @@ IPSEC_STORED_FIELDS = (
     "pfs_dh_groups",
     "phase2_lifetime",
     "nat_traversal",
+    "ike_fragmentation",
+    "ike_fragment_size",
+    "route_mtu",
     "dpd",
     "dpd_interval",
     "replay_detection",
@@ -193,6 +200,9 @@ class IpsecSettings:
     pfs_dh_groups: tuple[int, ...] = (14,)
     phase2_lifetime: int = _DEFAULT_PHASE2_LIFETIME
     nat_traversal: bool = True
+    ike_fragmentation: bool = True
+    ike_fragment_size: int = DEFAULT_IKE_FRAGMENT_SIZE
+    route_mtu: int = DEFAULT_IPSEC_ROUTE_MTU
     dpd: bool = True
     dpd_interval: int = _DEFAULT_DPD_INTERVAL
     replay_detection: bool = True
@@ -228,6 +238,9 @@ class IpsecSettings:
             "pfs_dh_groups": list(pfs_groups),
             "phase2_lifetime": self.phase2_lifetime,
             "nat_traversal": self.nat_traversal,
+            "ike_fragmentation": self.ike_fragmentation,
+            "ike_fragment_size": self.ike_fragment_size,
+            "route_mtu": self.route_mtu,
             "dpd": self.dpd,
             "dpd_interval": self.dpd_interval,
             "replay_detection": self.replay_detection,
@@ -420,6 +433,13 @@ def parse_ipsec_settings(payload: object) -> IpsecSettings:
             data.get("phase2_lifetime", _DEFAULT_PHASE2_LIFETIME), "Phase 2 lifetime"
         ),
         nat_traversal=_as_bool(data.get("nat_traversal", True), "NAT traversal"),
+        ike_fragmentation=_as_bool(data.get("ike_fragmentation", True), "IKE fragmentation"),
+        ike_fragment_size=validate_packet_size(
+            data.get("ike_fragment_size", DEFAULT_IKE_FRAGMENT_SIZE), "IKE fragment size"
+        ),
+        route_mtu=validate_packet_size(
+            data.get("route_mtu", DEFAULT_IPSEC_ROUTE_MTU), "IPsec route MTU", allow_auto=True
+        ),
         dpd=_as_bool(data.get("dpd", True), "DPD"),
         dpd_interval=_lifetime(
             data.get("dpd_interval", _DEFAULT_DPD_INTERVAL), "DPD interval", minimum=1
@@ -546,6 +566,21 @@ def _lifetime(value: object, label: str, *, minimum: int = 60) -> int:
 def _as_bool(value: object, label: str) -> bool:
     if not isinstance(value, bool):
         raise ValueError(f"{label} must be true or false.")
+    return value
+
+
+def validate_packet_size(value: object, label: str, *, allow_auto: bool = False) -> int:
+    """Accept bounded integer bytes only; zero is optional automatic route MTU."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{label} must be an integer in bytes.")
+    if allow_auto and value == 0:
+        return value
+    if not MIN_IPSEC_PACKET_SIZE <= value <= MAX_IPSEC_PACKET_SIZE:
+        auto = "0 (automatic) or " if allow_auto else ""
+        raise ValueError(
+            f"{label} must be {auto}between {MIN_IPSEC_PACKET_SIZE} and "
+            f"{MAX_IPSEC_PACKET_SIZE} bytes."
+        )
     return value
 
 
