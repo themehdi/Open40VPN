@@ -17,14 +17,14 @@ visudo -c
 runuser -u builder -- sudo -n true
 # Exercise the real one-command installer with a pinned repository commit.
 version="$(python3 -c 'import tomllib; print(tomllib.load(open("/work/pyproject.toml", "rb"))["project"]["version"])')"
-if [[ "$version" == 2.7.2 ]]; then
-  runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision 65786242f9ef1850ffa9d6d80e372b3901d7eaa2
-  test "$(portageq best_version / net-vpn/open40vpn)" == net-vpn/open40vpn-2.7.1
+if [[ "$version" == 2.7.3 ]]; then
+  runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision d2caae5aa6976d9897d1ae90795f35def0c70a68
+  test "$(portageq best_version / net-vpn/open40vpn)" == net-vpn/open40vpn-2.7.2
   ss_before="$(portageq best_version / net-vpn/strongswan)"
   runuser -u builder -- bash -c 'mkdir -p "$HOME/.config/open40vpn"; printf "%s\n" ci-upgrade-profile > "$HOME/.config/open40vpn/profiles.json"'
 fi
 runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision "$BUILD_REVISION"
-if [[ "$version" == 2.7.2 ]]; then
+if [[ "$version" == 2.7.3 ]]; then
   test "$(portageq best_version / net-vpn/strongswan)" == "$ss_before"
   plugindir="$(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {sub(/\/libstrongswan-vici\.so$/, "", $2); print $2}' "/var/db/pkg/$ss_before/CONTENTS" | sort -u)"
   test ! -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"

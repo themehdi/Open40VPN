@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.7.3] - 2026-12-17
+
+- Fix an extra terminal window appearing during in-app software updates on Fedora desktops using Ptyxis.
+- Keep update authorization and progress in a single terminal.
+- Verify upgrades from v2.7.2 and preserve existing profiles and the native VPN backend.
+
 ## [2.7.2] - 2026-12-17
 
 - Maintenance update for the Linux desktop client and native IPsec compatibility component.

@@ -41,7 +41,7 @@ if rpm -q gnome-shell-extension-appindicator; then
   exit 1
 fi
 dnf config-manager --save --setopt=install_weak_deps=False
-if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.2 ]]; then
+if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.3 ]]; then
   CI=true bash scripts/test-package-upgrade.sh prepare "$rpmfile"
 fi
 runuser -u builder -- bash install.sh --rpm "$rpmfile" | tee /tmp/open40vpn-install.log
@@ -50,7 +50,7 @@ rpm -q open40vpn gnome-shell-extension-appindicator
 rpm -ql gnome-shell-extension-appindicator | grep -Fx /usr/share/gnome-shell/extensions/appindicatorsupport@rgcjonas.gmail.com/metadata.json
 runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from PySide6 import QtWidgets, QtWebEngineWidgets; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
-if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.2 ]]; then
+if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.3 ]]; then
   CI=true bash scripts/test-package-upgrade.sh verify "$rpmfile"
 fi
 # Validate a real DNF upgrade from a lower-version CI fixture.
