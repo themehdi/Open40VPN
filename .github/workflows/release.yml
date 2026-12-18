@@ -161,7 +161,7 @@ jobs:
                 (cd dist && sha256sum "$(basename "$NAMED")" > "$(basename "$NAMED").sha256")
               '"'"'
               apt-get -s --no-remove install "/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
-              if [[ "$TAG" == v2.7.2 || "$TAG" == v2.7.3 ]]; then
+              if [[ "$TAG" == v2.7.4 ]]; then
                 candidate="/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
                 bash scripts/test-package-upgrade.sh prepare "$candidate"
                 apt-get -y --no-remove --no-install-recommends install "$candidate"

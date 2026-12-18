@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — planned v2.7.4
+## [2.7.4] - 2026-12-18
 
 - Add per-profile IKE fragmentation and fragment-size controls, preserving existing defaults.
 - Support optional IPsec route MTU and import the global IPsec MTU and per-profile fragmentation flag from VPN XML.

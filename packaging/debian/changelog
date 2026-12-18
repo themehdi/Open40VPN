@@ -1,3 +1,9 @@
+open40vpn (2.7.4-1) unstable; urgency=medium
+
+  * Add configurable IKE fragmentation, IPsec route MTU and VPN XML transport import.
+
+ -- Mehdi <themehdi@users.noreply.github.com>  Fri, 18 Dec 2026 18:15:00 -0500
+
 open40vpn (2.7.3-1) unstable; urgency=medium
 
   * Fix duplicate update terminal on Fedora desktops using Ptyxis.
