@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
+
 - Add opt-in active VPN reconnection after resume or stable default-uplink changes.
 
 - Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
