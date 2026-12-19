@@ -1,6 +1,6 @@
 # Installation
 
-Install the prebuilt package for your exact distribution where available. Download both the package and its matching `.sha256` file from the [v2.7.4 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.4), then [verify the checksum](verification.md) before installing. Release checksums are not independently signed. Do not install an RPM or DEB from a different distribution.
+Install the prebuilt package for your exact distribution where available. Download both the package and its matching `.sha256` file from the [v2.7.5 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5), then [verify the checksum](verification.md) before installing. Release checksums are not independently signed. Do not install an RPM or DEB from a different distribution.
 
 | Distribution | Architecture | Installation guide | Validation |
 | --- | --- | --- | --- |

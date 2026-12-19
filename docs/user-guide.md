@@ -14,6 +14,7 @@
 - Experimental per-profile auto-reconnect, bounded Always Up recovery and auto-connect at desktop login.
 - Optional secure keyring storage of IPsec credentials.
 - Network diagnostics, redacted logs and exportable support reports.
+- Routing and Split DNS inspection, traffic graph, connection history, profile groups and favorites, and single-instance relaunch. See the [v2.7.5 feature guide](en/development-2.7.5.md).
 - In-app updates for packaged Ubuntu, Debian, Fedora 44 and Rocky Linux 9/10 installations, with package verification and explicit administrator authorization.
 
 ## Screenshots

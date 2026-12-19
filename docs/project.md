@@ -1,6 +1,6 @@
 # Project information
 
-**New in v2.7.4:** Per-profile IKE fragmentation and fragment-size settings, optional IPsec route MTU, and XML import of supported fragmentation and MTU settings. Existing profiles retain automatic route MTU by default.
+**New in v2.7.5:** Routing and Split DNS inspection, negotiated IPsec suites, bandwidth graph, connection history, profile groups and favorites, optional network recovery, single-instance desktop relaunch and a dedicated development update channel. See [the v2.7.5 feature guide](en/development-2.7.5.md).
 
 **Independent, open-source SSL VPN and IPsec remote access for Linux.**
 

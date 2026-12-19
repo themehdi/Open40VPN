@@ -1,7 +1,6 @@
-# Open40VPN v2.7.5 development features
+# Open40VPN v2.7.5 features
 
-This guide describes the development branch, not a published package. The stable
-release remains v2.7.4 until the v2.7.5 release workflow is completed.
+These features are available in [Open40VPN v2.7.5](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5). The notes below also document how the development update channel was tested.
 
 ## Diagnostics
 
