@@ -8,8 +8,7 @@ Diagnostics, and safe removal.
 
 ## Install and upgrade
 
-Use the distro-aware [one-command installer](../../README.md#one-command-source-installation)
-or [prebuilt RPM](../../README.md#install-the-fedora-rpm). On Fedora the source
+Use the [prebuilt RPM](../../docs/install/fedora.md) by default, or the distro-aware [source installer](../../docs/install/source.md#fedora-44). On Fedora the source
 installer installs DNF build dependencies and builds against the exact installed
 strongSwan version. It does not modify DNS or disable existing VPN services.
 Disconnect and fully exit Open40VPN before upgrading or removing it.
@@ -25,7 +24,7 @@ Clone the repository. As an ordinary desktop user with sudo access:
 
 For the exact generated filename, see the build output. Do not disable SELinux
 or stop existing system VPN daemons. Review any conflicts on UDP 500/4500.
-Use the [uninstaller](../../README.md#uninstall) to safely remove the app
+Use the [uninstaller](../../docs/install/uninstall.md) to safely remove the app
 without removing shared dependencies, profiles or credentials.
 
 ## GNOME system tray support

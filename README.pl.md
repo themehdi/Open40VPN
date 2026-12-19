@@ -5,6 +5,7 @@ Niezależny klient VPN dla Linuksa, zgodny z FortiGate SSL VPN i IPsec, z obsłu
 - [Główna dokumentacja (English)](README.md)
 - [Dokumentacja polska](docs/pl/)
 - [Instalacja i aktualizacje](docs/pl/distribution.md)
+- [Instrukcje dla dystrybucji (EN)](docs/install/README.md)
 - [Wydania](https://github.com/themehdi/Open40VPN/releases)
 - [Licencja GPL](LICENSE)
 

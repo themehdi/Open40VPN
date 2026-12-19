@@ -8,6 +8,7 @@ Open40VPN is an independently maintained modification of [FortiGate VPN Linux GU
 
 - Clarify upstream origin and copyright, add modification notices, and include attribution in future packages and the About page.
 - Use independent product descriptions in package and desktop metadata.
+- Shorten the README, move installation and usage details into dedicated documentation, and recommend checksum-verified release packages. Distinguish checksums from independent signatures; source installers are downloaded and reviewed before execution.
 
 ## [2.7.4] - 2026-12-18
 

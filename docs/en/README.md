@@ -1,18 +1,14 @@
 # Documentation (English)
 
-Open40VPN is an independent open-source desktop client for
-FortiGate SSL VPN on Linux.
+Open40VPN is an independent, open-source Linux desktop client for SSL VPN and IPsec, including interoperability with compatible FortiGate gateways.
 
 **This project is not affiliated with, endorsed by, or sponsored by Fortinet.**
 Fortinet, FortiGate, and FortiClient are trademarks of their respective
 owner(s).
 
-v1.6.2 is the Ubuntu 24.04 (amd64) target. The packaged helper is **0.9.0**
-(`protocol_version` remains 1) with capability `ssl_resolved_dns`. VPN
-protocol behavior is the frozen v1.3.0 backend (live-proven in v1.4.0).
-v1.6.2 publishes opt-in SSL Split DNS from tagged v1.6.1 after pinning
-GitHub Actions to Ubuntu 24.04. `sudo ./scripts/install-dev-helper.sh`
-is only needed when testing unreleased helper changes from this checkout.
+Start with the [current Open40VPN documentation](../README.md), [installation guides](../install/README.md), [user guide](../user-guide.md) and [compatibility matrix](../compatibility.md).
+
+Version references describing v1.6.2 and earlier in inherited technical pages refer to the upstream project, not current Open40VPN support. See [CHANGELOG](../../CHANGELOG.md) and [NOTICE](../../NOTICE). `sudo ./scripts/install-dev-helper.sh` is only needed when testing unreleased helper changes from this checkout.
 
 | Topic | Document |
 | ----- | -------- |

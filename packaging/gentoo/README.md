@@ -9,9 +9,7 @@ detection and unmerge passed CI; live desktop connection testing is pending.
 From a regular desktop user with sudo access, a working resolver and a
 current official Gentoo Portage repository:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/install.sh -o open40vpn-install.sh && bash open40vpn-install.sh --experimental --enable-gentoo-use
-```
+Follow the [Gentoo source installation steps](../../docs/install/source.md#gentoo-experimental). Download and review the installer first, then run the Gentoo command shown there.
 
 Review downloaded code and Portage's proposed dependency changes before
 confirming. The installer checks for active IKE listeners and private
@@ -58,9 +56,7 @@ service is started, stopped, or configured by the installer. Use
 
 Disconnect and fully quit Open40VPN, then:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/main/uninstall.sh -o open40vpn-uninstall.sh && bash open40vpn-uninstall.sh
-```
+Follow the [uninstall guide](../../docs/install/uninstall.md).
 
 Removes only the Portage-owned Open40VPN package and the current user's
 autostart entry. Profiles, settings, credentials, dependencies and
