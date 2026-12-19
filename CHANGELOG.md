@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Add read-only routing and per-link Split DNS inspection for the active VPN profile.
+
 ## [2.7.4] - 2026-12-18
 
 - Add per-profile IKE fragmentation and fragment-size controls, preserving existing defaults.

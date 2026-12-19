@@ -371,6 +371,7 @@ class DiagnosticsPage(QWidget):
         row.setAccessibleName(f"{STATUS_LABEL[check.status]}: {check.label}")
         summary = QLabel(check.summary)
         summary.setObjectName(f"diagCheckSummary_{slug}")
+        summary.setTextFormat(Qt.TextFormat.PlainText)
         summary.setWordWrap(True)
         summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         summary.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -382,6 +383,7 @@ class DiagnosticsPage(QWidget):
         if extra_bits:
             extra = QLabel("\n".join(extra_bits))
             extra.setObjectName(f"diagCheckDetail_{slug}")
+            extra.setTextFormat(Qt.TextFormat.PlainText)
             extra.setWordWrap(True)
             extra.setStyleSheet("color: #616161; padding-left: 92px;")
             extra.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

@@ -49,6 +49,7 @@ from open40vpn.diagnostics.model import (
     DiagnosticCheck,
     DiagnosticRun,
 )
+from open40vpn.diagnostics.routing import inspect_routes, inspect_split_dns
 from open40vpn.diagnostics.sanitization import sanitize_diagnostic_text
 from open40vpn.diagnostics.subprocess_run import run_argv
 from open40vpn.helper.protocol import HELPER_VERSION
@@ -404,6 +405,36 @@ class DiagnosticService:
             )
         elif not cancelled:
             cancelled = True
+
+        for check_id, label, factory in (
+            (
+                "tunnel.route_inspector",
+                "Routing inspector",
+                lambda: inspect_routes(
+                    request.snapshot,
+                    request.profile,
+                    interface,
+                    include_network=request.include_network,
+                    which=self._deps.which,
+                    run_command=self._deps.run_argv,
+                ),
+            ),
+            (
+                "tunnel.split_dns_inspector",
+                "Split DNS inspector",
+                lambda: inspect_split_dns(
+                    request.snapshot,
+                    request.profile,
+                    include_network=request.include_network,
+                    which=self._deps.which,
+                    run_command=self._deps.run_argv,
+                ),
+            ),
+        ):
+            if cancelled or should_stop():
+                cancelled = True
+                break
+            add(self._safe(check_id, label, GROUP_TUNNEL, factory))
 
         if not cancelled and not should_stop():
             if request.profile is not None and request.profile.is_ipsec():
