@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -21,6 +22,12 @@ from PySide6.QtWidgets import (
 )
 
 from open40vpn.gui.certificate_dialog import CertificateTrustDialog
+from open40vpn.gui.history_dialog import (
+    HISTORY_KEY,
+    HistoryDialog,
+    persist_history,
+    persistence_enabled,
+)
 from open40vpn.gui.ipsec_connect import collect_ipsec_connect_credentials
 from open40vpn.gui.page_container import create_page_scroll_area
 from open40vpn.gui.traffic_graph import TrafficGraph
@@ -32,6 +39,7 @@ from open40vpn.profiles.model import ConnectionProfile
 from open40vpn.system.dependencies import ubuntu_install_command
 from open40vpn.vpn.backend import VpnBackend, VpnEvent
 from open40vpn.vpn.detect import locate_openfortivpn
+from open40vpn.vpn.history import ConnectionHistory
 from open40vpn.vpn.models import (
     BUSY_STATES,
     CANCELABLE_STATES,
@@ -57,6 +65,7 @@ class ConnectionPage(QWidget):
         *,
         locator=locate_openfortivpn,
         trust_prompt: TrustPrompt | None = None,
+        settings=None,
     ) -> None:
         super().__init__(parent)
         self._manager = manager
@@ -69,6 +78,10 @@ class ConnectionPage(QWidget):
         self._shown_cert_sha: str | None = None
         self._progress = ConnectionProgress()
         self._traffic_history = TrafficHistory()
+        self._history_settings = settings
+        self._history = ConnectionHistory.from_json(
+            settings.value(HISTORY_KEY, "") if persistence_enabled(settings) else ""
+        )
 
         title = QLabel("Connection")
         title.setObjectName("pageTitle")
@@ -200,6 +213,9 @@ class ConnectionPage(QWidget):
         self._progress_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self._progress_label.hide()
 
+        self._history_button = QPushButton("Connection history…")
+        self._history_button.setObjectName("connectionHistoryButton")
+        self._history_button.clicked.connect(self._show_history)
         self._notice = QLabel(CONNECTION_SSO_NOTICE)
         self._notice.setWordWrap(True)
         self._notice.setObjectName("placeholderNotice")
@@ -215,6 +231,7 @@ class ConnectionPage(QWidget):
         layout.addWidget(self._action_button)
         layout.addWidget(self._reconnect_button)
         layout.addWidget(self._copy_url_button)
+        layout.addWidget(self._history_button)
         layout.addWidget(self._empty_hint)
         layout.addWidget(self._missing_hint)
         layout.addWidget(self._helper_hint)
@@ -392,8 +409,14 @@ class ConnectionPage(QWidget):
         self._show_profile(profiles[selected_index])
         self.apply_snapshot(self._vpn.snapshot())
 
+    def _show_history(self) -> None:
+        dialog = HistoryDialog(self._history, self._history_settings, dialog_parent_for(self))
+        dialog.exec()
+
     def apply_snapshot(self, snapshot: VpnSnapshot) -> None:
         """Update status and buttons from a backend snapshot."""
+        if self._history.observe(snapshot, time.monotonic(), datetime.now(timezone.utc)):
+            persist_history(self._history, self._history_settings)
         self._display_traffic(snapshot)
         progress = self._progress.observe(snapshot)
         self._progress_label.setText(progress)

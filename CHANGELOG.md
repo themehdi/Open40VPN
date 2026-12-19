@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add bounded connection history, with optional local persistence and a clear-history control.
+
 - Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
 
 - Add opt-in active VPN reconnection after resume or stable default-uplink changes.

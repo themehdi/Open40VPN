@@ -135,7 +135,9 @@ class MainWindow(QMainWindow):
         self._tray: TrayController | None = None
         self._shutdown_complete.connect(self._finish_close, Qt.ConnectionType.QueuedConnection)
 
-        self._connection_page = ConnectionPage(self._profile_manager, self._vpn)
+        self._connection_page = ConnectionPage(
+            self._profile_manager, self._vpn, settings=self._settings
+        )
         self._profiles_page = ProfilesPage(
             self._profile_manager,
             self._vpn,
