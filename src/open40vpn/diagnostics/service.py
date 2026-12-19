@@ -438,6 +438,22 @@ class DiagnosticService:
 
         if not cancelled and not should_stop():
             if request.profile is not None and request.profile.is_ipsec():
+                suites = (
+                    request.snapshot.ipsec_suites
+                    if request.profile.id == request.snapshot.profile_id
+                    else ()
+                )
+                add(
+                    DiagnosticCheck(
+                        id="tunnel.ipsec.negotiated",
+                        label="Negotiated IKE / ESP suites",
+                        status=CheckStatus.INFO if suites else CheckStatus.NOT_TESTED,
+                        summary="; ".join(suites)
+                        if suites
+                        else "No negotiated suite sample available.",
+                        group=GROUP_TUNNEL,
+                    )
+                )
                 gateway_ips = dns_addresses
                 literal = parse_ip_literal(request.profile.gateway)
                 if literal and literal not in gateway_ips:

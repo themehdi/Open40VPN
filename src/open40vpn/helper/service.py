@@ -75,7 +75,11 @@ from open40vpn.helper.ssl_dns import (
     resolve_ssl_vpn_interface,
     restore_ssl_split_dns,
 )
-from open40vpn.helper.traffic import parse_child_counters, read_ppp_counters
+from open40vpn.helper.traffic import (
+    parse_child_counters,
+    parse_negotiated_suites,
+    read_ppp_counters,
+)
 from open40vpn.helper.validation import parse_credentials_payload, parse_request_line
 from open40vpn.vpn.capabilities import (
     OpenfortivpnCapabilities,
@@ -557,37 +561,41 @@ class HelperService:
             return
         self._await_stop(process, grace, files)
 
-    def _traffic_counters(self) -> tuple[int, int] | None:
+    def _traffic_data(self) -> tuple[tuple[int, int] | None, tuple[str, ...]]:
         """Read only the current owned session, never the system IKE daemon."""
         with self._lock:
             process = self._process
             if not self._connected_emitted or process is None or process.poll() is not None:
-                return None
+                return None, ()
             files = self._ipsec_files
             swanctl = self._ipsec_swanctl
             vip = self._ssl_vip
             iface = self._ssl_iface
+        suites: tuple[str, ...] = ()
         try:
             if files is not None and swanctl:
                 env = build_swanctl_environment(str(files.swanctl_client_conf))
                 result = self._swanctl_runner(build_swanctl_list_sas_argv(swanctl), 2.0, env=env)
                 counters = parse_child_counters(result.stdout) if result.returncode == 0 else None
+                if result.returncode == 0:
+                    suites = parse_negotiated_suites(result.stdout)
             elif files is None and vip and iface:
                 current = resolve_ssl_vpn_interface(logged_interface=None, vip=vip)
                 counters = read_ppp_counters(iface) if current == iface else None
             else:
-                return None
+                return None, ()
         except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-            return None
+            return None, ()
         with self._lock:
             if self._process is not process or process.poll() is not None:
-                return None
-        return counters
+                return None, ()
+        return counters, suites
 
     def status(self, request_id: str | None = None) -> HelperEvent:
         counters = None
+        suites: tuple[str, ...] = ()
         if request_id and request_id.startswith("traffic-"):
-            counters = self._traffic_counters()
+            counters, suites = self._traffic_data()
         event = HelperEvent(
             kind=HelperEventKind.STATUS,
             request_id=request_id,
@@ -598,6 +606,7 @@ class HelperService:
             protocol_version=PROTOCOL_VERSION,
             rx_bytes=None if counters is None else counters[0],
             tx_bytes=None if counters is None else counters[1],
+            ipsec_suites=suites,
         )
         self._emit(event)
         return event

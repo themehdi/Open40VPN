@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Display negotiated IKE and ESP suites from the private strongSwan daemon when available.
+
 - Show observed connection stages and actionable diagnostic guidance for classified failures.
 
 - Preview XML profile additions and opt-in updates without replacing existing saved credentials.

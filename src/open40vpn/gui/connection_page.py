@@ -106,6 +106,11 @@ class ConnectionPage(QWidget):
         form.addRow("Duration:", self._duration_label)
         form.addRow("Tunnel bytes (RX / TX):", self._traffic_label)
         form.addRow("Rate (RX / TX):", self._rate_label)
+        self._negotiated_label = QLabel("—")
+        self._negotiated_label.setObjectName("negotiatedIpsecSuites")
+        self._negotiated_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._negotiated_label.setWordWrap(True)
+        form.addRow("Negotiated IPsec:", self._negotiated_label)
 
         form_frame = QFrame()
         form_frame.setLayout(form)
@@ -232,6 +237,14 @@ class ConnectionPage(QWidget):
         self._display_traffic(self._vpn.snapshot())
 
     def _display_traffic(self, snapshot: VpnSnapshot) -> None:
+        self._negotiated_label.setText(
+            "\n".join(snapshot.ipsec_suites)
+            or (
+                "Not yet available"
+                if snapshot.state is ConnectionState.CONNECTED and snapshot.vpn_backend == "ipsec"
+                else "—"
+            )
+        )
         if snapshot.connected_since is None:
             self._duration_label.setText("—")
             self._traffic_label.setText("—")

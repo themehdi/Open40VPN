@@ -257,6 +257,8 @@ class VpnBackend:
         self._traffic_pending: tuple[str, float] | None = None
         self._traffic_sample: tuple[int, int, float] | None = None
         self._traffic_rates: tuple[float, float] | None = None
+        self._ipsec_suites: tuple[str, ...] = ()
+        self._ipsec_suites_at = 0.0
         self._profile: ConnectionProfile | None = None
         self._error_code: VpnErrorCode | None = None
         self._error_message: str | None = None
@@ -375,6 +377,8 @@ class VpnBackend:
                 return
             self._traffic_pending = None
             now = time.monotonic()
+            self._ipsec_suites = event.ipsec_suites
+            self._ipsec_suites_at = now
             previous = self._traffic_sample
             self._traffic_rates = None
             if event.rx_bytes is None or event.tx_bytes is None:
@@ -1895,6 +1899,8 @@ class VpnBackend:
         self._traffic_pending = None
         self._traffic_sample = None
         self._traffic_rates = None
+        self._ipsec_suites = ()
+        self._ipsec_suites_at = 0.0
         self._connected_since = time.monotonic() if new_state is ConnectionState.CONNECTED else None
         if new_state is ConnectionState.DISCONNECTED:
             self._profile = None
@@ -2003,6 +2009,7 @@ class VpnBackend:
             connected_since=self._connected_since,
             traffic_sample=self._traffic_sample,
             traffic_rates=self._traffic_rates,
+            ipsec_suites=self._ipsec_suites if time.monotonic() - self._ipsec_suites_at < 7 else (),
         )
 
     def _notify(self, event: VpnEvent) -> None:
