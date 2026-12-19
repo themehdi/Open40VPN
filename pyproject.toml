@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "open40vpn"
 version = "2.7.4"
-description = "Native Linux desktop GUI client for FortiGate SSL VPN and IPsec"
+description = "Independent Linux desktop client for SSL VPN and IPsec"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
 authors = [
@@ -15,7 +15,7 @@ maintainers = [
     { name = "Mehdi" },
 ]
 keywords = [
-    "fortigate",
+    "ipsec",
     "linux",
     "openfortivpn",
     "pyside6",
@@ -55,6 +55,7 @@ Homepage = "https://github.com/themehdi/Open40VPN"
 Repository = "https://github.com/themehdi/Open40VPN"
 Issues = "https://github.com/themehdi/Open40VPN/issues"
 Changelog = "https://github.com/themehdi/Open40VPN/blob/main/CHANGELOG.md"
+Upstream = "https://github.com/TimeWizard007/fortigate-vpn-linux-gui"
 
 [project.scripts]
 open40vpn = "open40vpn.app:main"

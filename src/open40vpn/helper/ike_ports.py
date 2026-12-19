@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TimeWizard007 (upstream).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Detect UDP/500 and UDP/4500 occupancy without owning unrelated IKE daemons.
 
 Two independent charon processes cannot both bind the standard IKE ports.

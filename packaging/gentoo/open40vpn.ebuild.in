@@ -7,7 +7,7 @@ DISTUTILS_USE_PEP517=setuptools
 DISTUTILS_SINGLE_IMPL=1
 inherit distutils-r1 toolchain-funcs
 
-DESCRIPTION="Native Linux desktop GUI client for FortiGate SSL VPN and IPsec"
+DESCRIPTION="Independent Linux desktop client for SSL VPN and IPsec"
 HOMEPAGE="https://github.com/themehdi/Open40VPN"
 SRC_URI="@DISTFILE@"
 LICENSE="GPL-3+"
@@ -71,6 +71,7 @@ python_install_all() {
 	doins src/open40vpn/resources/icons/open40vpn.svg
 	insinto /usr/share/polkit-1/actions
 	doins packaging/polkit/com.open40vpn.policy
+	dodoc NOTICE LICENSE
 	distutils-r1_python_install_all
 }
 

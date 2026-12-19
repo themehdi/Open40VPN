@@ -18,7 +18,7 @@ As an ordinary user with sudo access, from a checkout of the release source:
     bash scripts/rocky-build-deps.sh
     bash scripts/build-rpm.sh
 
-CI tests Rocky 9 and 10 separately. Download the RPM and its checksum for
+CI tests Rocky 9 and 10 separately. See the [Rocky Linux installation guide](../../docs/install/rocky.md) for the package download, checksum verification and review steps. Download the RPM and its checksum for
 your exact major release from the v2.7.4 release assets. Verify the checksum,
 then disconnect and fully exit Open40VPN before running:
 
@@ -52,7 +52,7 @@ user GNOME extension settings or enable globally disabled extensions.
 The desktop tray and close-button behavior have been validated on a
 Rocky 9.9 VM. Rocky 10 is verified through CI; a live desktop test remains outstanding.
 
-For removal after disconnecting and quitting:
+For removal, follow the [uninstall guide](../../docs/install/uninstall.md) after disconnecting and quitting:
 
     bash uninstall.sh
 

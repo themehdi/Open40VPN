@@ -7,13 +7,9 @@ FortiGate SSL VPN na Linuxie.
 Fortinet, FortiGate i FortiClient są znakami towarowymi odpowiednich
 właścicieli.
 
-Wersja v1.6.2 jest celem paczki Ubuntu 24.04 (amd64). Spakowany pomocnik
-to **0.9.0** (`protocol_version` pozostaje 1) z capability
-`ssl_resolved_dns`. Zachowanie protokołu VPN to zamrożony backend v1.3.0
-(potwierdzony live w v1.4.0). v1.6.2 publikuje opt-in Split DNS SSL z
-otagowanego v1.6.1 po przypięciu GitHub Actions do Ubuntu 24.04.
-`sudo ./scripts/install-dev-helper.sh` jest potrzebny tylko przy
-testowaniu niewydanych zmian pomocnika.
+Aktualne instrukcje (w języku angielskim): [dokumentacja](../README.md), [instalacja](../install/README.md), [podręcznik użytkownika](../user-guide.md) i [zgodność](../compatibility.md).
+
+Odniesienia do wersji v1.6.2 i wcześniejszych w odziedziczonej dokumentacji technicznej dotyczą projektu źródłowego. Aktualne wydania Open40VPN opisano w [CHANGELOG](../../CHANGELOG.md). `sudo ./scripts/install-dev-helper.sh` jest potrzebny tylko przy testowaniu niewydanych zmian pomocnika.
 
 | Temat | Dokument |
 | ----- | -------- |

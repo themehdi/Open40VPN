@@ -6,7 +6,8 @@ Application icons live in the Python package:
 src/open40vpn/resources/icons/open40vpn.svg
 ```
 
-That file is original project artwork (a generic network node). It is not a
+That file is adapted from the upstream project's generic network-node artwork
+(Copyright 2026 TimeWizard007), with Open40VPN naming and colors. It is not a
 Fortinet or FortiGate logo. The Debian package also installs it to
 
 ```text

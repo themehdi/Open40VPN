@@ -6,7 +6,7 @@
 Name: open40vpn
 Version: %{app_version}
 Release: 1.el%{rocky_major}
-Summary: Native Linux desktop GUI client for FortiGate SSL VPN and IPsec
+Summary: Independent Linux desktop client for SSL VPN and IPsec
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
 Source0: open40vpn-stage.tar.gz

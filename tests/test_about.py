@@ -46,6 +46,9 @@ def test_about_page_metadata(qapp) -> None:
     assert LICENSE_SPDX == "GPL-3.0-or-later"
     assert "GPL-3.0-or-later" in page._license.text()
     assert "free and open-source" in ABOUT_LICENSE_TEXT
+    assert "TimeWizard007 (Copyright 2026)" in ABOUT_LICENSE_TEXT
+    assert "2026-12-15" in ABOUT_LICENSE_TEXT
+    assert "NOTICE" in ABOUT_LICENSE_TEXT
     assert "not affiliated with, sponsored by, or endorsed by Fortinet" in ABOUT_LICENSE_TEXT
     assert "not affiliated with, sponsored by, or endorsed by Fortinet" in FORTINET_DISCLAIMER
     description = page.findChild(QLabel, "aboutDescription").text()

@@ -6,9 +6,9 @@ Architecture: amd64
 Maintainer: Mehdi <themehdi@users.noreply.github.com>
 Homepage: https://github.com/themehdi/Open40VPN
 Depends: python3.12, python3, pkexec, polkitd | policykit-1, ppp, iproute2, xdg-utils, libssl3, libxcb-cursor0, libegl1, libgl1, libglib2.0-0, libdbus-1-3, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render-util0, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1, libxcb-xfixes0, libx11-6, libxext6, libxrender1, libc6, libgcc-s1, libstdc++6, strongswan, strongswan-charon, strongswan-swanctl, libcharon-extra-plugins, libcharon-extauth-plugins, libasound2t64, libatk1.0-0t64, libatk-bridge2.0-0t64, libatspi2.0-0t64, libcups2t64, libdrm2, libgbm1, libnspr4, libnss3, libpango-1.0-0, libpulse0, libx11-xcb1, libxcomposite1, libxdamage1, libxfixes3, libxkbfile1, libxrandr2, libxshmfence1, libxss1, libxtst6
-Description: Native Linux desktop GUI client for FortiGate SSL VPN and IPsec
- Open40VPN is an independent desktop client for FortiGate
- SSL VPN and IPsec remote access on supported Linux distributions. It provides persistent
+Description: Independent Linux desktop client for SSL VPN and IPsec
+ Open40VPN provides SSL VPN and IPsec remote access on supported Linux
+ distributions, including interoperability with compatible FortiGate gateways. It provides persistent
  profiles, SAML/SSO via the system browser, IKEv1 Aggressive Mode with
  PSK, XAuth, Mode Config, NAT-T, and FortiGate/Cisco Unity split include,
  IKEv2 + SAML/SSO with FortiClient-compatible EAP-MSCHAPv2 and negotiated

@@ -227,6 +227,8 @@ install -m 0644 "${ROOT}/src/open40vpn/resources/icons/open40vpn.svg" \
   "${STAGING}/usr/share/icons/hicolor/scalable/apps/open40vpn.svg"
 install -m 0644 "${ROOT}/LICENSE" \
   "${STAGING}/usr/share/doc/${PACKAGE_NAME}/LICENSE"
+install -m 0644 "${ROOT}/NOTICE" \
+  "${STAGING}/usr/share/doc/${PACKAGE_NAME}/NOTICE"
 
 if find "${STAGING}" \( \
     -name '.git' -o -name '.venv' -o -name 'profiles.json' -o \

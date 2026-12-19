@@ -1,6 +1,6 @@
 # Packaging
 
-Host-specific amd64 packaging for live-tested Ubuntu 24.04 LTS and Debian 13, plus experimental Ubuntu 26.04. The revised one-command installer still requires clean-system retesting.
+Host-specific amd64 packaging for live-tested Ubuntu 24.04 LTS, Ubuntu 26.04 LTS and Debian 13. Fedora and Rocky RPMs and experimental Gentoo Portage packaging have their own guides. See the [current installation guides](../docs/install/README.md) and [compatibility matrix](../docs/compatibility.md).
 
 The GUI is never installed setuid and never launched with pkexec. The
 privileged helper remains `/usr/libexec/open40vpn/vpn-helper`
@@ -9,7 +9,7 @@ and polkit action `com.open40vpn.manage-vpn`. That action uses
 local desktop user can start the helper without an administrator password.
 The helper still runs as root and performs privileged networking. Package
 install and upgrade still require administrator privileges. Packaged
-**2.5.4** ships helper **0.9.1** (`protocol_version` remains 1) including
+**2.7.4** ships helper **0.9.1** (`protocol_version` remains 1) including
 IKEv2 SAML/SSO, opt-in SSL Split DNS (`ssl_resolved_dns`), and the
 application-owned FortiClient Vendor ID plugin used only by the private
 IKEv2 SSO charon. The inherited VPN backend and new features require integration validation. `sudo ./scripts/install-dev-helper.sh`
@@ -23,7 +23,7 @@ From a clean checkout:
 ./scripts/build-deb.sh
 ```
 
-The script writes `dist/open40vpn_2.5.4-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
+The script writes `dist/open40vpn_2.7.4-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
 its path and SHA-256. It does not install the package, publish anything, or
 modify user configuration. Tag workflow `.github/workflows/release.yml` runs
 this same script. Do not duplicate packaging logic in YAML.
@@ -45,7 +45,7 @@ install and is not a user venv. A clean `.deb` install does not require
 ## Install
 
 ```bash
-sudo apt install ./dist/open40vpn_2.5.4-1_amd64.deb
+sudo apt-get --no-remove install ./dist/open40vpn_2.7.4-1_amd64.deb
 ```
 
 An independent signed APT repository has not been established. Direct `.deb`
@@ -119,4 +119,4 @@ no maintainer scripts that walk user homes.
 
 ## Uninstall
 
-Use the [one-command uninstaller](../uninstall.sh) after disconnecting and quitting the application. It purges only the packaged application and retains shared dependencies and user data. See the main README for the command and safety notes.
+Use the [one-command uninstaller](../uninstall.sh) after disconnecting and quitting the application. It purges only the packaged application and retains shared dependencies and user data. See the [uninstall guide](../docs/install/uninstall.md) for the command and safety notes.

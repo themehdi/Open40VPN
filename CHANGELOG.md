@@ -1,5 +1,15 @@
 # Changelog
 
+## Project origin
+
+Open40VPN is an independently maintained modification of [FortiGate VPN Linux GUI](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) by TimeWizard007. The first Open40VPN source release was [v2.5.0 on 2026-12-15](https://github.com/themehdi/Open40VPN/commit/46ce16e550ff0fb44a3250a55203f7b094812b9b). The upstream reference is [v1.6.2](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/commit/4b08e369959437373c2930493f94ba38241228e7); the exact imported revision is not established by the independent Git history. See [NOTICE](NOTICE) for attribution and the [upstream changelog](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/blob/4b08e369959437373c2930493f94ba38241228e7/CHANGELOG.md) for earlier upstream releases. All release entries below are Open40VPN releases.
+
+## [Unreleased]
+
+- Clarify upstream origin and copyright, add modification notices, and include attribution in future packages and the About page.
+- Use independent product descriptions in package and desktop metadata.
+- Shorten the README, move installation and usage details into dedicated documentation, and recommend checksum-verified release packages. Distinguish checksums from independent signatures; source installers are downloaded and reviewed before execution.
+
 ## [2.7.4] - 2026-12-18
 
 - Add per-profile IKE fragmentation and fragment-size controls, preserving existing defaults.

@@ -1,8 +1,8 @@
 # Instalacja i aktualizacje
 
-Open40VPN to niezależny projekt oparty na oprogramowaniu GPL. Docelowa platforma to Ubuntu 24.04 LTS amd64; nowa wersja wymaga testów.
+Open40VPN to niezależny projekt oparty na oprogramowaniu GPL. Aktualnie obsługiwane dystrybucje i stan testów opisano w [tabeli zgodności](../compatibility.md).
 
-Instrukcja budowania: [README](../../README.md) oraz [pakowanie](../../packaging/README.md). Uruchomienie: `open40vpn`. Nie uruchamiaj GUI jako root.
+Aktualne instrukcje (EN): [instalacja](../install/README.md), [weryfikacja pakietów](../install/verification.md), [aktualizacje](../install/updates.md), [budowanie ze źródeł](../install/build-from-source.md), [odinstalowanie](../install/uninstall.md) i [pakowanie](../../packaging/README.md). Uruchomienie: `open40vpn`. Nie uruchamiaj GUI jako root.
 
 Sprawdź [wydania projektu](https://github.com/themehdi/Open40VPN/releases). Własne repozytorium APT nie jest jeszcze aktywne. Wymaga oddzielnego klucza podpisującego, konfiguracji GitHub Pages i weryfikacji. Nie używaj klucza ani repozytorium APT poprzedniego projektu.
 

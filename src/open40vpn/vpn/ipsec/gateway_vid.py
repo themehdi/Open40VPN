@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TimeWizard007 (upstream).
+# Copyright (C) 2026 Mehdi and Open40VPN contributors (modifications).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """FortiClient IKEv2 SSO compatibility constants and private-charon load paths.
 
 Vendor ID 16-byte values are copied from the golden FortiClient 7.4.8.2066

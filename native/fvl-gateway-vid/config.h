@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 TimeWizard007 (upstream). */
+/* Copyright (C) 2026 Mehdi and Open40VPN contributors (modifications). */
+/* Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE. */
 /* Minimal config.h so this out-of-tree plugin can compile against
  * strongSwan 5.9.13 headers. Matches Ubuntu 24.04 charon ABI; it is
  * not a patched strongSwan build. Must be passed with gcc -include. */

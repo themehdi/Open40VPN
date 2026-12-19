@@ -222,6 +222,8 @@ install -m 0644 "${ROOT}/packaging/debian/copyright" \
   "${STAGING}/usr/share/doc/${PACKAGE_NAME}/copyright"
 install -m 0644 "${ROOT}/LICENSE" \
   "${STAGING}/usr/share/doc/${PACKAGE_NAME}/LICENSE"
+install -m 0644 "${ROOT}/NOTICE" \
+  "${STAGING}/usr/share/doc/${PACKAGE_NAME}/NOTICE"
 
 install -m 0755 "${ROOT}/packaging/debian/postinst" "${STAGING}/DEBIAN/postinst"
 install -m 0755 "${ROOT}/packaging/debian/postrm" "${STAGING}/DEBIAN/postrm"
