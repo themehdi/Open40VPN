@@ -41,6 +41,12 @@ wydaniem pozostaje v2.7.4 do zakończenia procesu wydania v2.7.5.
   ani ponownego zestawiania VPN. Autostart nie przywraca istniejącego okna.
   Aktywacja okna zależy od reguł kompozytora pulpitu.
 
+- **Kanały aktualizacji:** Development odczytuje gałąź `development` i
+  buduje dokładnie wskazany commit. Stable releases nadal odczytuje stabilne
+  wydania GitHub. W oryginalnych pakietach DEB/RPM v2.7.4 wymagane jest
+  jednorazowe dostosowanie lokalnego mechanizmu aktualizacji; instrukcja
+  znajduje się w wersji angielskiej. Gentoo wymaga ręcznej aktualizacji.
+
 Przed udostępnieniem diagnostyki sprawdź adresy sieciowe, domeny DNS i nazwy
 profili. Przed stabilnym wydaniem wymagane są testy połączeń z rzeczywistą
 bramą FortiGate, testy wznowienia i zmiany sieci oraz pełna macierz budowy,

@@ -12,6 +12,7 @@
 - Add bounded connection history, with optional local persistence and a clear-history control.
 - Organize profiles with local groups, favorites, and searchable filters.
 - Restore the existing window on relaunch instead of starting a second GUI and tray icon; keep active VPN connections intact.
+- Keep Development updates on the dedicated development branch, separate from stable releases and main.
 
 ## [2.7.4] - 2026-12-18
 

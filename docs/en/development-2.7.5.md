@@ -88,6 +88,32 @@ VPN session or tray icon. Desktop autostart does not restore an existing
 window. Exiting normally or a process crash releases the instance lock.
 Window focus follows the desktop compositor's rules.
 
+## Development update channel
+
+In About, **Development** reads the dedicated `development` branch and
+builds the exact detected commit locally. **Stable releases** continues to
+read published stable GitHub releases. The development channel never falls
+back to main. Maintain the development branch at an explicitly selected
+candidate commit, not at every work-in-progress change.
+
+The original v2.7.4 DEB/RPM update checker was hard-coded to main. To test
+the new channel without modifying main or publishing a stable release, first
+disconnect and quit Open40VPN, then run the one-time migration script on
+the test machine:
+
+```sh
+sudo python3 -I scripts/enable-development-channel-2.7.4.py
+```
+
+This modifies only the two exact package-owned v2.7.4 Python files after
+checking their SHA-256 hashes. It requires local administrator approval,
+supports `--undo` before upgrading, and does not touch settings, profiles,
+credentials or the VPN backend. Restart the application, choose Development,
+then Check for updates and Download & Install Update. A later package update
+replaces the migrated files. Gentoo remains a manual Portage upgrade.
+Same-version development rebuilds require manual reinstallation; the
+existing updater only offers newer application versions.
+
 ## Validation before stable release
 
 - Exercise SSL and IKEv1/IKEv2 VPNs against a real FortiGate, including

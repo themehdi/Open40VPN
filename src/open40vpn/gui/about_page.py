@@ -175,7 +175,7 @@ class AboutPage(QWidget):
         self._view_release_button.clicked.connect(self._open_release)
         self._channel = QComboBox()
         self._channel.addItem("Stable releases", "stable")
-        self._channel.addItem("Development (main)", "development")
+        self._channel.addItem("Development", "development")
         if settings is not None:
             saved = str(settings.value("updates/channel", "stable"))
             self._channel.setCurrentIndex(1 if saved == "development" else 0)
@@ -187,7 +187,7 @@ class AboutPage(QWidget):
         privacy = QLabel(
             "Checks use public GitHub metadata over HTTPS without VPN data. "
             "Updates require confirmation, a closed VPN session and administrator access. "
-            "Development updates build locally from a pinned commit."
+            "Development updates build locally from a pinned development-branch commit."
         )
         privacy.setWordWrap(True)
         privacy.setObjectName("aboutUpdatePrivacy")

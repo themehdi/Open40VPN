@@ -99,6 +99,9 @@ def test_release_tests_actual_previous_package_upgrades() -> None:
     assert '"$version" == 2.7.5' in gentoo
     assert '"$TAG" == v2.7.5' in release
     assert "Published v2.7.4 to v2.7.5 upgrade passed." in script
+    assert "enable-development-channel-2.7.4.py" in script
+    assert "check-installed-development-channel.py 2.7.4" in script
+    assert "check-installed-development-channel.py 2.7.5" in script
     assert "ci-upgrade-profile" in gentoo
 
 

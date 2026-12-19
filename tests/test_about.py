@@ -187,3 +187,31 @@ def test_rpm_about_update_launch_requires_disconnect_and_confirmation(qapp, monk
     assert argv[argv.index("--version") + 1] == "2.7.3"
     assert kwargs["start_new_session"] is True
     page.close()
+
+
+def test_about_channel_selection_uses_separate_checkers(qapp, monkeypatch) -> None:
+    seen: list[str] = []
+
+    def stable(installed: str) -> UpdateCheckResult:
+        seen.append("stable")
+        return UpdateCheckResult(status="up_to_date", installed=installed, latest=installed)
+
+    def development(installed: str) -> UpdateCheckResult:
+        seen.append("development")
+        return UpdateCheckResult(
+            status="up_to_date", installed=installed, latest=installed, channel="development"
+        )
+
+    monkeypatch.setattr("open40vpn.gui.about_page.check_development_update", development)
+    page = AboutPage(checker=stable)
+    assert page._channel.itemText(0) == "Stable releases"
+    assert page._channel.itemText(1) == "Development"
+    page._channel.setCurrentIndex(1)
+    page.start_check()
+    _pump_until(qapp, lambda: page._check_button.isEnabled())
+    assert seen == ["development"]
+    page._channel.setCurrentIndex(0)
+    page.start_check()
+    _pump_until(qapp, lambda: page._check_button.isEnabled())
+    assert seen == ["development", "stable"]
+    page.shutdown_update_thread()

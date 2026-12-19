@@ -54,6 +54,12 @@ case "$action" in
       dnf -y --exclude=strongswan install "$work/$prior"
     fi
     test "$(installed_version)" = "$prior_version"
+    # Exercise the migration on the exact installed stable package before
+    # upgrading, including its reversible behavior.
+    python3 -I /work/scripts/enable-development-channel-2.7.4.py
+    runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -I /work/scripts/check-installed-development-channel.py 2.7.4
+    python3 -I /work/scripts/enable-development-channel-2.7.4.py --undo
+    python3 -I /work/scripts/enable-development-channel-2.7.4.py
     test -f "$plugin_dir/$new_plugin"
     test -f "/usr/libexec/open40vpn/plugins/$new_plugin"
     test ! -e "$plugin_dir/$old_plugin"
@@ -71,6 +77,7 @@ case "$action" in
     runuser -u builder -- bash -c 'grep -Fx ci-upgrade-profile "$HOME/.config/open40vpn/profiles.json"'
     runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python -I -c \
       'from open40vpn import __version__; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from PySide6 import QtWebEngineCore; assert __version__ == "2.7.5"; assert plugin_is_installed(); assert discover_ipsec_backend().available'
+    runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -I /work/scripts/check-installed-development-channel.py 2.7.5
     echo "Published v2.7.4 to v2.7.5 upgrade passed."
     ;;
   *) exit 1 ;;
