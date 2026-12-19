@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add opt-in active VPN reconnection after resume or stable default-uplink changes.
+
 - Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
 
 - Display negotiated IKE and ESP suites from the private strongSwan daemon when available.

@@ -265,3 +265,19 @@ def test_certificate_trust_still_required_on_reconnect() -> None:
     harness.process.finish(1)
     assert harness.backend.current_state() is ConnectionState.WAITING_FOR_CERTIFICATE_TRUST
     assert harness.backend.snapshot().reconnect_pending is False
+
+
+def test_network_recovery_requires_current_active_opted_in_attempt() -> None:
+    harness = VpnHarness()
+    harness.backend.connect(_profile())
+    harness.process.emit(_TUNNEL_READY)
+    first = harness.process
+    attempt = harness.backend.snapshot().attempt_id
+    harness.backend.reconnect(expected_active_attempt=attempt)
+    assert harness.process is first
+    harness.backend.set_auto_reconnect(True)
+    harness.backend.reconnect(expected_active_attempt=attempt + 1)
+    assert harness.process is first
+    harness.backend.reconnect(expected_active_attempt=attempt)
+    assert harness.process is not first
+    assert harness.backend.snapshot().attempt_id != attempt
