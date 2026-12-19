@@ -24,4 +24,5 @@ is only needed when testing unreleased helper changes from this checkout.
 | Known limitations | [limitations.md](limitations.md) |
 | Installation, updates, APT | [distribution.md](distribution.md) |
 | Encrypted Backup/Restore | [backup.md](backup.md) |
+| v2.7.5 development features | [development-2.7.5.md](development-2.7.5.md) |
 | Research (protocol history) | [../research/README.md](../research/README.md) |

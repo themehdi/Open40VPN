@@ -2,21 +2,15 @@
 
 ## [Unreleased]
 
-- Add bounded connection history, with optional local persistence and a clear-history control.
-
-- Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
-
-- Add opt-in active VPN reconnection after resume or stable default-uplink changes.
-
-- Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
-
-- Display negotiated IKE and ESP suites from the private strongSwan daemon when available.
-
-- Show observed connection stages and actionable diagnostic guidance for classified failures.
-
-- Preview XML profile additions and opt-in updates without replacing existing saved credentials.
-
 - Add read-only routing and per-link Split DNS inspection for the active VPN profile.
+- Preview XML profile additions and opt-in updates without replacing existing saved credentials.
+- Show observed connection stages and actionable diagnostic guidance for classified failures.
+- Display negotiated IKE and ESP suites from the private strongSwan daemon when available.
+- Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
+- Add opt-in active VPN reconnection after resume or stable default-uplink changes.
+- Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
+- Add bounded connection history, with optional local persistence and a clear-history control.
+- Organize profiles with local groups, favorites, and searchable filters.
 
 ## [2.7.4] - 2026-12-18
 

@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
             self._vpn,
             on_connect=lambda: self.show_page("Connection"),
             select_profile=self._connection_page.select_profile,
+            settings=self._settings,
         )
         self._diagnostics_page = DiagnosticsPage(
             self._profile_manager,

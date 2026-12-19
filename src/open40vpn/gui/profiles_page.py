@@ -9,6 +9,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -40,6 +42,7 @@ from open40vpn.gui.profile_editor_dialog import ProfileEditorDialog
 from open40vpn.gui.windowing import dialog_parent_for
 from open40vpn.profiles.manager import ProfileManager
 from open40vpn.profiles.model import ConnectionProfile, ProfileNotFoundError
+from open40vpn.profiles.organization import ORGANIZATION_KEY, ProfileOrganization
 from open40vpn.profiles.transfer import (
     ProfileTransferError,
     write_exported_profile,
@@ -74,6 +77,7 @@ class ProfilesPage(QWidget):
         *,
         on_connect: OnConnect | None = None,
         select_profile: SelectProfile | None = None,
+        settings=None,
     ) -> None:
         super().__init__(parent)
         self._manager = manager
@@ -81,6 +85,10 @@ class ProfilesPage(QWidget):
         self._on_connect = on_connect
         self._select_profile = select_profile
         self._snapshot: VpnSnapshot | None = None
+        self._organization_settings = settings
+        self._organization = ProfileOrganization.from_json(
+            settings.value(ORGANIZATION_KEY, "") if settings is not None else ""
+        )
         self._manager.add_change_listener(self.refresh)
 
         title = QLabel("Profiles")
@@ -164,6 +172,28 @@ class ProfilesPage(QWidget):
         empty_layout.addWidget(self._empty_restore, alignment=Qt.AlignmentFlag.AlignLeft)
         empty_layout.addStretch(1)
 
+        self._filters = QWidget()
+        filter_row = QHBoxLayout(self._filters)
+        filter_row.setContentsMargins(0, 0, 0, 0)
+        self._search = QLineEdit()
+        self._search.setObjectName("profileSearch")
+        self._search.setPlaceholderText("Search profiles")
+        self._search.setClearButtonEnabled(True)
+        self._group_filter = QComboBox()
+        self._group_filter.setObjectName("profileGroupFilter")
+        self._favorites_only = QCheckBox("Favorites only")
+        self._favorites_only.setObjectName("favoritesOnly")
+        filter_row.addWidget(self._search, 1)
+        filter_row.addWidget(self._group_filter)
+        filter_row.addWidget(self._favorites_only)
+        self._search.textChanged.connect(self.refresh)
+        self._group_filter.currentIndexChanged.connect(self.refresh)
+        self._favorites_only.toggled.connect(self.refresh)
+        self._no_matches = QLabel("No matching profiles. Clear or change the filters.")
+        self._no_matches.setObjectName("noMatchingProfiles")
+        self._no_matches.setWordWrap(True)
+        self._no_matches.hide()
+
         self._list = QWidget()
         self._list.setObjectName("profilesList")
         self._list_layout = QVBoxLayout(self._list)
@@ -178,6 +208,8 @@ class ProfilesPage(QWidget):
         layout.addLayout(header_row)
         layout.addWidget(self._feedback)
         layout.addWidget(self._empty)
+        layout.addWidget(self._filters)
+        layout.addWidget(self._no_matches)
         layout.addWidget(self._list, stretch=1)
 
         outer = QVBoxLayout(self)
@@ -197,6 +229,24 @@ class ProfilesPage(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
         profiles = self._manager.list_profiles()
+        if self._organization.prune(profiles):
+            self._save_organization()
+        previous_group = self._group_filter.currentData()
+        self._group_filter.blockSignals(True)
+        self._group_filter.clear()
+        self._group_filter.addItem("All groups", None)
+        self._group_filter.addItem("Ungrouped", "")
+        for group in sorted(set(self._organization.groups.values()), key=str.casefold):
+            self._group_filter.addItem(group, group)
+        group_index = self._group_filter.findData(previous_group)
+        self._group_filter.setCurrentIndex(max(0, group_index))
+        self._group_filter.blockSignals(False)
+        visible = self._organization.filter(
+            profiles,
+            query=self._search.text(),
+            group=self._group_filter.currentData(),
+            favorites_only=self._favorites_only.isChecked(),
+        )
         empty = not profiles
         self._empty.setVisible(empty)
         self._list.setVisible(not empty)
@@ -204,11 +254,42 @@ class ProfilesPage(QWidget):
         self._import_button.setVisible(not empty)
         self._backup_button.setVisible(not empty)
         self._restore_button.setVisible(not empty)
-        for profile in profiles:
+        self._filters.setVisible(not empty)
+        self._no_matches.setVisible(not empty and not visible)
+        for profile in visible:
             self._list_layout.addWidget(self._build_card(profile))
         if profiles:
             self._list_layout.addStretch(1)
         self._sync_connect_buttons()
+
+    def _save_organization(self) -> None:
+        if self._organization_settings is not None:
+            self._organization_settings.setValue(ORGANIZATION_KEY, self._organization.to_json())
+
+    def _toggle_favorite(self, profile_id: str) -> None:
+        if self._manager.get(profile_id) is not None:
+            self._organization.toggle_favorite(profile_id)
+            self._save_organization()
+            self.refresh()
+
+    def _edit_group(self, profile_id: str) -> None:
+        if self._manager.get(profile_id) is None:
+            return
+        group, accepted = QInputDialog.getText(
+            dialog_parent_for(self),
+            "Profile group",
+            "Group name (empty removes group):",
+            text=self._organization.groups.get(profile_id, ""),
+        )
+        if not accepted:
+            return
+        try:
+            self._organization.set_group(profile_id, group)
+        except ValueError as exc:
+            QMessageBox.warning(dialog_parent_for(self), "Invalid group", str(exc))
+            return
+        self._save_organization()
+        self.refresh()
 
     def apply_snapshot(self, snapshot: VpnSnapshot) -> None:
         """Update Connect availability from the shared VPN backend."""
@@ -653,6 +734,7 @@ class ProfilesPage(QWidget):
 
         name = QLabel(profile.name)
         name.setObjectName("profileCardName")
+        name.setTextFormat(Qt.TextFormat.PlainText)
         name.setWordWrap(True)
 
         default_badge = QLabel("Default")
@@ -661,6 +743,7 @@ class ProfilesPage(QWidget):
 
         host = QLabel(f"{profile.vpn_type_label()} · {profile.gateway}:{profile.port}")
         host.setObjectName("profileCardHost")
+        host.setTextFormat(Qt.TextFormat.PlainText)
         host.setWordWrap(True)
 
         auth = QLabel(profile.auth_label())
@@ -682,6 +765,9 @@ class ProfilesPage(QWidget):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.addWidget(name, stretch=1)
         title_row.addWidget(default_badge)
+        if profile.id in self._organization.favorites:
+            favorite = QLabel("★ Favorite")
+            title_row.addWidget(favorite)
 
         meta_row = QHBoxLayout()
         meta_row.setContentsMargins(0, 0, 0, 0)
@@ -695,6 +781,11 @@ class ProfilesPage(QWidget):
         layout.setSpacing(6)
         layout.addLayout(title_row)
         layout.addWidget(host)
+        if group := self._organization.groups.get(profile.id):
+            group_label = QLabel(f"Group: {group}")
+            group_label.setTextFormat(Qt.TextFormat.PlainText)
+            group_label.setWordWrap(True)
+            layout.addWidget(group_label)
         layout.addLayout(meta_row)
         return card
 
@@ -721,6 +812,18 @@ class ProfilesPage(QWidget):
             lambda checked=False, pid=profile.id: self.set_default_profile(pid)
         )
         set_default.setEnabled(not self._manager.is_default(profile.id))
+        favorite_action = menu.addAction(
+            "Remove from favorites"
+            if profile.id in self._organization.favorites
+            else "Add to favorites"
+        )
+        favorite_action.setObjectName(f"profileFavoriteAction_{profile.id}")
+        favorite_action.triggered.connect(
+            lambda checked=False, pid=profile.id: self._toggle_favorite(pid)
+        )
+        group_action = menu.addAction("Set group…")
+        group_action.setObjectName(f"profileGroupAction_{profile.id}")
+        group_action.triggered.connect(lambda checked=False, pid=profile.id: self._edit_group(pid))
         menu.addSeparator()
         delete_action = menu.addAction("Delete")
         delete_action.setObjectName(f"profileDeleteAction_{profile.id}")

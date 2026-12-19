@@ -25,4 +25,5 @@ testowaniu niewydanych zmian pomocnika.
 | Znane ograniczenia | [limitations.md](limitations.md) |
 | Instalacja, aktualizacje, APT | [distribution.md](distribution.md) |
 | Szyfrowany Backup/Restore | [backup.md](backup.md) |
+| Funkcje rozwojowe v2.7.5 | [development-2.7.5.md](development-2.7.5.md) |
 | Badania (historia protokołu, EN) | [../research/README.md](../research/README.md) |
