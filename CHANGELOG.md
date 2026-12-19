@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
+
 - Display negotiated IKE and ESP suites from the private strongSwan daemon when available.
 
 - Show observed connection stages and actionable diagnostic guidance for classified failures.

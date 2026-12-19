@@ -39,6 +39,7 @@ from open40vpn.diagnostics.checks import (
     default_tcp_connect,
     parse_ip_literal,
 )
+from open40vpn.diagnostics.connectivity import check_packet_size
 from open40vpn.diagnostics.model import (
     GROUP_NETWORK,
     GROUP_PROFILE,
@@ -98,6 +99,8 @@ class DiagnosticRequest:
     include_network: bool = True
     app_version: str = APP_VERSION
     helper_protocol: str = HELPER_VERSION
+    probe_target: str = ""
+    probe_packet_size: int = 1400
 
 
 class DiagnosticService:
@@ -397,6 +400,24 @@ class DiagnosticService:
                     lambda: check_vpn_routes(
                         request.snapshot,
                         interface,
+                        include_network=request.include_network,
+                        which=self._deps.which,
+                        run_command=self._deps.run_argv,
+                    ),
+                )
+            )
+        elif not cancelled:
+            cancelled = True
+
+        if not cancelled and not should_stop():
+            add(
+                self._safe(
+                    "network.packet_size",
+                    "Connectivity / MTU",
+                    GROUP_NETWORK,
+                    lambda: check_packet_size(
+                        request.probe_target,
+                        request.probe_packet_size,
                         include_network=request.include_network,
                         which=self._deps.which,
                         run_command=self._deps.run_argv,

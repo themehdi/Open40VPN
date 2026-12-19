@@ -13,8 +13,10 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -154,6 +156,25 @@ class DiagnosticsPage(QWidget):
         profile_row.addWidget(profile_label)
         profile_row.addWidget(self._profile_combo, 1)
 
+        self._probe_target = QLineEdit()
+        self._probe_target.setObjectName("diagnosticsProbeTarget")
+        self._probe_target.setPlaceholderText("Optional destination IP")
+        self._probe_target.setMaxLength(64)
+        self._probe_size = QSpinBox()
+        self._probe_size.setObjectName("diagnosticsProbePacketSize")
+        self._probe_size.setRange(576, 9000)
+        self._probe_size.setValue(1400)
+        self._probe_size.setSuffix(" bytes")
+        probe_row = QHBoxLayout()
+        probe_row.addWidget(QLabel("Optional ICMP / MTU test:"))
+        probe_row.addWidget(self._probe_target, 1)
+        probe_row.addWidget(self._probe_size)
+        probe_hint = QLabel(
+            "Run diagnostics sends one echo request with fragmentation disabled only when "
+            "a destination IP is entered. Traffic follows the system route."
+        )
+        probe_hint.setWordWrap(True)
+
         self._groups_host = QWidget()
         self._groups_layout = QVBoxLayout(self._groups_host)
         self._groups_layout.setContentsMargins(0, 0, 0, 0)
@@ -166,6 +187,8 @@ class DiagnosticsPage(QWidget):
         inner_layout.addWidget(title)
         inner_layout.addWidget(intro)
         inner_layout.addLayout(profile_row)
+        inner_layout.addLayout(probe_row)
+        inner_layout.addWidget(probe_hint)
         inner_layout.addLayout(actions)
         inner_layout.addWidget(self._stale_hint)
         inner_layout.addWidget(self._groups_host)
@@ -292,6 +315,8 @@ class DiagnosticsPage(QWidget):
             include_network=include_network,
             app_version=APP_VERSION,
             helper_protocol=HELPER_VERSION,
+            probe_target=self._probe_target.text() if include_network else "",
+            probe_packet_size=self._probe_size.value(),
         )
 
     def _finish_run(self, run: object) -> None:
@@ -309,6 +334,8 @@ class DiagnosticsPage(QWidget):
         self._run_button.setEnabled(not running)
         self._run_button.setText("Running diagnostics…" if running else "Run diagnostics")
         self._profile_combo.setEnabled(not running)
+        self._probe_target.setEnabled(not running)
+        self._probe_size.setEnabled(not running)
 
     def _apply_run(self, run: DiagnosticRun, *, full: bool) -> None:
         self._displayed_run = run
