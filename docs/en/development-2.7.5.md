@@ -80,6 +80,14 @@ or credential stores and are not part of profile export/backup.
 Review diagnostics before copying or sharing: network addresses, DNS domains
 and profile names may be sensitive even when credentials are redacted.
 
+## Desktop relaunch
+
+Open40VPN permits one GUI per Linux user. If the app is hidden in the system
+tray, opening it again restores the existing window without starting a second
+VPN session or tray icon. Desktop autostart does not restore an existing
+window. Exiting normally or a process crash releases the instance lock.
+Window focus follows the desktop compositor's rules.
+
 ## Validation before stable release
 
 - Exercise SSL and IKEv1/IKEv2 VPNs against a real FortiGate, including
@@ -89,5 +97,9 @@ and profile names may be sensitive even when credentials are redacted.
 - Verify XML additions, updates, cancel, saved secrets, retry and upgrades
   from v2.7.4.
 - Complete CI and the distribution package build/install/upgrade matrix.
+- Verify closing to the tray and relaunching from a file manager, application
+  menu and terminal on the supported desktop distributions (X11/Wayland where
+  available). Installed-launcher smoke tests cover the same single-instance
+  behavior without a live desktop or VPN.
 - Verify the published package set and SHA256 files; update the repository
   README download links only after the stable release is published.

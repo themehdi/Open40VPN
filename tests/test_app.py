@@ -73,3 +73,38 @@ def _ok_report() -> PreflightReport:
         read_os_release=lambda: 'ID=ubuntu\nPRETTY_NAME="Ubuntu 24.04.3 LTS"\n',
     )
     return DependencyChecker(probes=probes).check()
+
+
+def test_main_relaunch_restores_existing_window(qapp, monkeypatch) -> None:
+    import tempfile
+    from pathlib import Path
+
+    from PySide6.QtTest import QTest
+
+    from open40vpn.gui.single_instance import SingleInstance
+
+    def boom_window() -> MainWindow:
+        raise AssertionError("A secondary process must not create a main window or tray")
+
+    with tempfile.TemporaryDirectory(prefix="o40-") as directory:
+        runtime = Path(directory)
+        primary = SingleInstance(runtime)
+        restored: list[bool] = []
+        try:
+            assert primary.start()
+            primary.set_activation_handler(lambda: restored.append(True))
+            monkeypatch.setattr("open40vpn.app.SingleInstance", lambda: SingleInstance(runtime))
+            for args in (["open40vpn"], ["open40vpn-gui"], ["open40vpn", "--desktop-autostart"]):
+                assert (
+                    main(
+                        args,
+                        running_as_root=lambda: False,
+                        check_dependencies=_ok_report,
+                        create_window=boom_window,
+                    )
+                    == 0
+                )
+                QTest.qWait(350)
+            assert restored == [True, True]
+        finally:
+            primary.close()

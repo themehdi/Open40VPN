@@ -11,6 +11,7 @@
 - Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
 - Add bounded connection history, with optional local persistence and a clear-history control.
 - Organize profiles with local groups, favorites, and searchable filters.
+- Restore the existing window on relaunch instead of starting a second GUI and tray icon; keep active VPN connections intact.
 
 ## [2.7.4] - 2026-12-18
 

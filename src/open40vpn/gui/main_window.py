@@ -520,6 +520,8 @@ class MainWindow(QMainWindow):
         self.restore_from_tray()
 
     def restore_from_tray(self) -> None:
+        if self._quit_started or self._close_finalized:
+            return
         self.showNormal()
         self.raise_()
         self.activateWindow()

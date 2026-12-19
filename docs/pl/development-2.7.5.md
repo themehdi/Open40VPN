@@ -36,6 +36,11 @@ wydaniem pozostaje v2.7.4 do zakończenia procesu wydania v2.7.5.
   preferencje pulpitu, niezależne od schematu profilu i eksportu/kopii
   zapasowej.
 
+- **Ponowne uruchomienie:** jedna instancja GUI na użytkownika Linuksa.
+  Ponowne otwarcie przywraca okno z zasobnika bez tworzenia drugiej ikony
+  ani ponownego zestawiania VPN. Autostart nie przywraca istniejącego okna.
+  Aktywacja okna zależy od reguł kompozytora pulpitu.
+
 Przed udostępnieniem diagnostyki sprawdź adresy sieciowe, domeny DNS i nazwy
 profili. Przed stabilnym wydaniem wymagane są testy połączeń z rzeczywistą
 bramą FortiGate, testy wznowienia i zmiany sieci oraz pełna macierz budowy,
