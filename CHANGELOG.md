@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show observed connection stages and actionable diagnostic guidance for classified failures.
+
 - Preview XML profile additions and opt-in updates without replacing existing saved credentials.
 
 - Add read-only routing and per-link Split DNS inspection for the active VPN profile.

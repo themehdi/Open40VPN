@@ -39,6 +39,7 @@ from open40vpn.vpn.models import (
     VpnSnapshot,
     state_label,
 )
+from open40vpn.vpn.progress import ConnectionProgress
 
 TrustPrompt = Callable[..., bool]
 
@@ -64,6 +65,7 @@ class ConnectionPage(QWidget):
         self._safe_auth_url: str | None = None
         self._last_trust_decision: bool | None = None
         self._shown_cert_sha: str | None = None
+        self._progress = ConnectionProgress()
 
         title = QLabel("Connection")
         title.setObjectName("pageTitle")
@@ -174,9 +176,17 @@ class ConnectionPage(QWidget):
         self._helper_hint.setVisible(False)
 
         self._failure_hint = QLabel("")
+        self._failure_hint.setTextFormat(Qt.TextFormat.PlainText)
         self._failure_hint.setWordWrap(True)
         self._failure_hint.setObjectName("connectionFailureHint")
         self._failure_hint.setVisible(False)
+
+        self._progress_label = QLabel("")
+        self._progress_label.setObjectName("connectionProgress")
+        self._progress_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._progress_label.setWordWrap(True)
+        self._progress_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._progress_label.hide()
 
         self._notice = QLabel(CONNECTION_SSO_NOTICE)
         self._notice.setWordWrap(True)
@@ -195,6 +205,7 @@ class ConnectionPage(QWidget):
         layout.addWidget(self._missing_hint)
         layout.addWidget(self._helper_hint)
         layout.addWidget(self._failure_hint)
+        layout.addWidget(self._progress_label)
         layout.addWidget(self._sso_hint)
         layout.addWidget(self._cert_hint)
         layout.addWidget(self._closing_hint)
@@ -349,6 +360,9 @@ class ConnectionPage(QWidget):
     def apply_snapshot(self, snapshot: VpnSnapshot) -> None:
         """Update status and buttons from a backend snapshot."""
         self._display_traffic(snapshot)
+        progress = self._progress.observe(snapshot)
+        self._progress_label.setText(progress)
+        self._progress_label.setVisible(bool(progress))
         self._safe_auth_url = snapshot.safe_auth_url
         busy = snapshot.state in BUSY_STATES or snapshot.manual_reconnect
         profile = self.selected_profile()
