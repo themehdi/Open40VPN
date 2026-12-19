@@ -45,6 +45,7 @@ from open40vpn.profiles.transfer import (
     write_exported_profile,
 )
 from open40vpn.profiles.vpn_xml import load_xml_import
+from open40vpn.profiles.xml_import_plan import prepare_xml_import
 from open40vpn.profiles.xml_psk import XmlPskError, decrypt_psk, requires_password
 from open40vpn.vpn.backend import VpnBackend
 from open40vpn.vpn.models import CONNECTABLE_STATES, ConnectionState, VpnSnapshot
@@ -283,42 +284,71 @@ class ProfilesPage(QWidget):
         return profile
 
     def _import_vpn_xml(
-        self, path: Path, *, interactive: bool = True, import_password: str | None = None
+        self,
+        path: Path,
+        *,
+        interactive: bool = True,
+        import_password: str | None = None,
+        update_existing: bool = False,
     ) -> ConnectionProfile | None:
-        """Preview and import profiles; encrypted PSKs go directly to the keyring."""
+        """Preview XML additions or explicitly chosen updates before saving."""
         try:
             payloads, encrypted = load_xml_import(path)
             for value in encrypted:
                 if value is not None:
                     requires_password(value)
-            password_required = any(value is not None for value in encrypted)
-            count = sum(value is not None for value in encrypted)
+            original = self._manager.list_profiles()
+            flags = [value is not None for value in encrypted]
+            if interactive:
+                try:
+                    proposed = prepare_xml_import(original, payloads, flags, update_existing=True)
+                except ProfileTransferError:
+                    proposed = None
+                if proposed is not None and proposed.update_count:
+                    choice = QMessageBox.question(
+                        dialog_parent_for(self),
+                        "Update matching profiles?",
+                        f"{proposed.update_count} profiles match by name, gateway and "
+                        "authentication. "
+                        "Update their settings (Yes), import separate copies (No), or cancel? "
+                        "Existing saved credentials are retained.",
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.No
+                        | QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel,
+                    )
+                    if choice == QMessageBox.StandardButton.Cancel:
+                        return None
+                    update_existing = choice == QMessageBox.StandardButton.Yes
+            plan = prepare_xml_import(original, payloads, flags, update_existing=update_existing)
+            self._ensure_xml_updates_allowed(plan.update_count)
+            # Only new profiles can receive XML PSKs. Updating an existing profile
+            # never overwrites an unreadable or previously saved keyring entry.
+            secrets = [
+                value if entry.before is None else None
+                for entry, value in zip(plan.entries, encrypted, strict=True)
+            ]
+            count = sum(value is not None for value in secrets)
             if interactive:
                 dialog = QMessageBox(dialog_parent_for(self))
-                dialog.setWindowTitle("Import XML")
+                dialog.setWindowTitle("Preview XML import")
                 dialog.setTextFormat(Qt.TextFormat.PlainText)
                 dialog.setText(
-                    f"Import {len(payloads)} IKEv2 SAML profiles?\n"
-                    "Existing names will be renamed rather than overwritten.\n"
-                    "Only Open40VPN encrypted PSKs are imported; Fortinet PSKs are ignored.\n"
-                    f"{count} profiles contain encrypted PSKs.\n"
-                    "Embedded browser settings, session resumption, scripts, "
-                    "client-side routes and DNS, and other EMS settings are not imported. "
-                    "Review each profile before connecting."
+                    f"Add {len(plan.entries) - plan.update_count} profiles; "
+                    f"update {plan.update_count} matching profiles.\n"
+                    f"Save {count} encrypted PSKs for new profiles.\n"
+                    "Existing credentials, default profile and local metadata are retained. "
+                    "Different gateways or authentication modes create separate profiles. "
+                    "Expand Show Details to review the changes before applying."
                 )
-                names = []
-                for payload in payloads:
-                    record = payload["profile"]
-                    assert isinstance(record, dict)
-                    names.append(f"{record['name']} — {record['gateway']}")
-                dialog.setDetailedText("\n".join(names))
+                dialog.setDetailedText(plan.preview())
                 dialog.setStandardButtons(
                     QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel
                 )
                 dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
                 if dialog.exec() != QMessageBox.StandardButton.Ok:
                     return None
-            if password_required and interactive:
+            if count and interactive:
                 import_password, accepted = QInputDialog.getText(
                     dialog_parent_for(self),
                     "XML import password",
@@ -329,21 +359,32 @@ class ProfilesPage(QWidget):
                     return None
             psks = [
                 decrypt_psk(value, import_password) if value is not None else None
-                for value in encrypted
+                for value in secrets
             ]
             try:
-                profiles = self._manager.import_profiles(payloads, psks=psks)
+                self._ensure_xml_updates_allowed(plan.update_count)
+                profiles = self._manager.apply_xml_import(plan, psks=psks)
             finally:
                 psks.clear()
         except (ProfileTransferError, OSError, XmlPskError) as exc:
             QMessageBox.warning(dialog_parent_for(self), "Import failed", str(exc))
             return None
         self._feedback.setText(
-            f"Imported {len(profiles)} VPN profiles; saved {count} encrypted PSKs securely. "
-            "Enter any missing PSKs and review settings before connecting."
+            f"Added {len(profiles) - plan.update_count}; updated {plan.update_count} profiles; "
+            f"saved {count} encrypted PSKs securely for new profiles. "
+            "Review settings before connecting."
         )
         self._feedback.show()
         return profiles[0] if profiles else None
+
+    def _ensure_xml_updates_allowed(self, update_count: int) -> None:
+        snapshot = self._current_snapshot()
+        if (
+            update_count
+            and snapshot is not None
+            and (snapshot.state not in CONNECTABLE_STATES or snapshot.reconnect_pending)
+        ):
+            raise ProfileTransferError("Disconnect the VPN before updating existing profiles.")
 
     def export_profile(self, profile_id: str, destination: Path | None = None) -> Path | None:
         """Export non-secret profile configuration. Never includes secrets."""

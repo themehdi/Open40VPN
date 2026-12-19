@@ -30,6 +30,7 @@ from open40vpn.profiles.transfer import (
     export_profile_document,
     parse_exported_profile,
 )
+from open40vpn.profiles.xml_import_plan import XmlImportPlan
 from open40vpn.system.psk_store import PskStore, PskStoreError, default_psk_store
 
 _UNSET = object()
@@ -288,6 +289,53 @@ class ProfileManager:
             for listener in list(self._listeners):
                 listener()
         return pending
+
+    def apply_xml_import(
+        self, plan: XmlImportPlan, *, psks: list[str | None]
+    ) -> list[ConnectionProfile]:
+        """Persist a reviewed XML plan; update settings without touching existing secrets."""
+        if self.list_profiles() != plan.original:
+            raise ProfileTransferError("Profiles changed after the preview. Import again.")
+        if len(psks) != len(plan.entries):
+            raise ProfileTransferError("Invalid XML credential batch.")
+        replacements = {}
+        additions = []
+        for entry, psk in zip(plan.entries, psks, strict=True):
+            if entry.before is not None:
+                if psk is not None:
+                    raise ProfileTransferError("XML updates preserve existing credentials.")
+                replacements[entry.before.id] = entry.after
+            else:
+                additions.append(entry.after)
+        before = self._profiles
+        staged = []
+        try:
+            for entry, psk in zip(plan.entries, psks, strict=True):
+                if psk is not None:
+                    if not entry.encrypted_psk:
+                        raise ProfileTransferError("Unexpected imported credential.")
+                    staged.append(entry.after.id)
+                    self._psk_store.set(entry.after.id, psk)
+            self._profiles = [replacements.get(item.id, item) for item in before] + additions
+            self.save()
+        except Exception as exc:
+            self._profiles = before
+            rollback_failed = False
+            for profile_id in staged:
+                try:
+                    self._psk_store.delete(profile_id)
+                except PskStoreError:
+                    rollback_failed = True
+            if rollback_failed:
+                raise ProfileTransferError(
+                    "Import failed and a newly staged credential could not be removed."
+                ) from None
+            if isinstance(exc, PskStoreError):
+                raise ProfileTransferError("Unable to save PSKs in the secure keyring.") from None
+            raise
+        for listener in list(self._listeners):
+            listener()
+        return [entry.after for entry in plan.entries]
 
     def set_default(self, profile_id: str) -> ConnectionProfile:
         """Mark *profile_id* as the only default profile."""
