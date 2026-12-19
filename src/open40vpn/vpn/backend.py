@@ -260,6 +260,8 @@ class VpnBackend:
         self._traffic_pending: tuple[str, float] | None = None
         self._traffic_sample: tuple[int, int, float] | None = None
         self._traffic_rates: tuple[float, float] | None = None
+        self._ipsec_suites: tuple[str, ...] = ()
+        self._ipsec_suites_at = 0.0
         self._profile: ConnectionProfile | None = None
         self._error_code: VpnErrorCode | None = None
         self._error_message: str | None = None
@@ -378,6 +380,8 @@ class VpnBackend:
                 return
             self._traffic_pending = None
             now = time.monotonic()
+            self._ipsec_suites = event.ipsec_suites
+            self._ipsec_suites_at = now
             previous = self._traffic_sample
             self._traffic_rates = None
             if event.rx_bytes is None or event.tx_bytes is None:
@@ -912,13 +916,26 @@ class VpnBackend:
         if pending:
             self._app_log("Automatic reconnect cancelled.")
 
-    def reconnect(self, profile: ConnectionProfile | None = None) -> None:
+    def reconnect(
+        self,
+        profile: ConnectionProfile | None = None,
+        *,
+        expected_active_attempt: int | None = None,
+    ) -> None:
         """Disconnect if needed, then start the normal Connect workflow once."""
         target = profile if profile is not None else self._last_profile
         if target is None:
             self._fail_without_process(VpnErrorCode.INVALID_PROFILE, _INVALID_PROFILE_MESSAGE)
             return
         with self._lock:
+            if expected_active_attempt is not None and (
+                self._state is not ConnectionState.CONNECTED
+                or self._attempt_id != expected_active_attempt
+                or not self._effective_reconnect_locked()
+                or self._reconnect_pending
+                or self._manual_reconnect
+            ):
+                return
             if self._shutting_down or self._state is ConnectionState.CLOSING:
                 self._log.append(
                     "vpn",
@@ -1898,6 +1915,8 @@ class VpnBackend:
         self._traffic_pending = None
         self._traffic_sample = None
         self._traffic_rates = None
+        self._ipsec_suites = ()
+        self._ipsec_suites_at = 0.0
         self._connected_since = time.monotonic() if new_state is ConnectionState.CONNECTED else None
         if new_state is ConnectionState.DISCONNECTED:
             self._profile = None
@@ -2006,6 +2025,7 @@ class VpnBackend:
             connected_since=self._connected_since,
             traffic_sample=self._traffic_sample,
             traffic_rates=self._traffic_rates,
+            ipsec_suites=self._ipsec_suites if time.monotonic() - self._ipsec_suites_at < 7 else (),
         )
 
     def _notify(self, event: VpnEvent) -> None:

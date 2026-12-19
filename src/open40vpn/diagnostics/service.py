@@ -42,6 +42,7 @@ from open40vpn.diagnostics.checks import (
     default_tcp_connect,
     parse_ip_literal,
 )
+from open40vpn.diagnostics.connectivity import check_packet_size
 from open40vpn.diagnostics.model import (
     GROUP_NETWORK,
     GROUP_PROFILE,
@@ -52,6 +53,7 @@ from open40vpn.diagnostics.model import (
     DiagnosticCheck,
     DiagnosticRun,
 )
+from open40vpn.diagnostics.routing import inspect_routes, inspect_split_dns
 from open40vpn.diagnostics.sanitization import sanitize_diagnostic_text
 from open40vpn.diagnostics.subprocess_run import run_argv
 from open40vpn.helper.protocol import HELPER_VERSION
@@ -100,6 +102,8 @@ class DiagnosticRequest:
     include_network: bool = True
     app_version: str = APP_VERSION
     helper_protocol: str = HELPER_VERSION
+    probe_target: str = ""
+    probe_packet_size: int = 1400
 
 
 class DiagnosticService:
@@ -409,7 +413,71 @@ class DiagnosticService:
             cancelled = True
 
         if not cancelled and not should_stop():
+            add(
+                self._safe(
+                    "network.packet_size",
+                    "Connectivity / MTU",
+                    GROUP_NETWORK,
+                    lambda: check_packet_size(
+                        request.probe_target,
+                        request.probe_packet_size,
+                        include_network=request.include_network,
+                        which=self._deps.which,
+                        run_command=self._deps.run_argv,
+                    ),
+                )
+            )
+        elif not cancelled:
+            cancelled = True
+
+        for check_id, label, factory in (
+            (
+                "tunnel.route_inspector",
+                "Routing inspector",
+                lambda: inspect_routes(
+                    request.snapshot,
+                    request.profile,
+                    interface,
+                    include_network=request.include_network,
+                    which=self._deps.which,
+                    run_command=self._deps.run_argv,
+                ),
+            ),
+            (
+                "tunnel.split_dns_inspector",
+                "Split DNS inspector",
+                lambda: inspect_split_dns(
+                    request.snapshot,
+                    request.profile,
+                    include_network=request.include_network,
+                    which=self._deps.which,
+                    run_command=self._deps.run_argv,
+                ),
+            ),
+        ):
+            if cancelled or should_stop():
+                cancelled = True
+                break
+            add(self._safe(check_id, label, GROUP_TUNNEL, factory))
+
+        if not cancelled and not should_stop():
             if request.profile is not None and request.profile.is_ipsec():
+                suites = (
+                    request.snapshot.ipsec_suites
+                    if request.profile.id == request.snapshot.profile_id
+                    else ()
+                )
+                add(
+                    DiagnosticCheck(
+                        id="tunnel.ipsec.negotiated",
+                        label="Negotiated IKE / ESP suites",
+                        status=CheckStatus.INFO if suites else CheckStatus.NOT_TESTED,
+                        summary="; ".join(suites)
+                        if suites
+                        else "No negotiated suite sample available.",
+                        group=GROUP_TUNNEL,
+                    )
+                )
                 gateway_ips = dns_addresses
                 literal = parse_ip_literal(request.profile.gateway)
                 if literal and literal not in gateway_ips:

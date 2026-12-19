@@ -88,3 +88,7 @@ secrets only; SSL passwords and SAML sessions are not persisted.
 This project is independent software. It is not FortiClient, and it is not
 affiliated with, endorsed by, or sponsored by Fortinet. Fortinet, FortiGate,
 and FortiClient are trademarks of their respective owner(s).
+
+### Routing and Split DNS inspection (development)
+
+Run Diagnostics with the connected profile selected. The routing inspector reads IPv4/IPv6 routes on a candidate SSL tunnel link or in IPsec table 220. Table 220 can contain routes from other software; the list does not prove ownership or successful traffic delivery. The Split DNS inspector displays observed systemd-resolved DNS servers, routing domains and default-route flags per link. It does not issue DNS queries or change configuration. Missing tools, unavailable address families and unsupported resolvers are reported separately. Network addresses and DNS domains are potentially sensitive; review diagnostics before sharing them.

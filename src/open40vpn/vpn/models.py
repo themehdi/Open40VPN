@@ -175,6 +175,7 @@ class VpnSnapshot:
     connected_since: float | None = None
     traffic_sample: tuple[int, int, float] | None = None
     traffic_rates: tuple[float, float] | None = None
+    ipsec_suites: tuple[str, ...] = ()
 
 
 def state_label(state: ConnectionState) -> str:

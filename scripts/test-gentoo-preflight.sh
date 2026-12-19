@@ -17,19 +17,19 @@ visudo -c
 runuser -u builder -- sudo -n true
 # Exercise the real one-command installer with a pinned repository commit.
 version="$(python3 -c 'import tomllib; print(tomllib.load(open("/work/pyproject.toml", "rb"))["project"]["version"])')"
-if [[ "$version" == 2.7.4 ]]; then
-  runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision f2b0d2be8ecd6c74f08e47c4a5fdb3701a41d6b5
-  test "$(portageq best_version / net-vpn/open40vpn)" == net-vpn/open40vpn-2.7.3
+if [[ "$version" == 2.7.5 ]]; then
+  runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0
+  test "$(portageq best_version / net-vpn/open40vpn)" == net-vpn/open40vpn-2.7.4
   ss_before="$(portageq best_version / net-vpn/strongswan)"
   plugindir="$(awk '$1=="obj" && $2 ~ /\/libstrongswan-vici\.so$/ {sub(/\/libstrongswan-vici\.so$/, "", $2); print $2}' "/var/db/pkg/$ss_before/CONTENTS" | sort -u)"
   # Confirm the same-name upgrade actually exercises pkg_preinst ownership validation.
   test -f "$plugindir/libstrongswan-fvl-gateway-vid.so"
-  grep -F "obj $plugindir/libstrongswan-fvl-gateway-vid.so " /var/db/pkg/net-vpn/open40vpn-2.7.3/CONTENTS
+  grep -F "obj $plugindir/libstrongswan-fvl-gateway-vid.so " /var/db/pkg/net-vpn/open40vpn-2.7.4/CONTENTS
   test -f /usr/libexec/open40vpn/plugins/libstrongswan-fvl-gateway-vid.so
   runuser -u builder -- bash -c 'mkdir -p "$HOME/.config/open40vpn"; printf "%s\n" ci-upgrade-profile > "$HOME/.config/open40vpn/profiles.json"'
 fi
 runuser -u builder -- bash /work/install.sh --experimental --enable-gentoo-use --yes --revision "$BUILD_REVISION"
-if [[ "$version" == 2.7.4 ]]; then
+if [[ "$version" == 2.7.5 ]]; then
   test "$(portageq best_version / net-vpn/strongswan)" == "$ss_before"
   test ! -e "$plugindir/libstrongswan-fvl-forticlient-vid.so"
   test ! -e /usr/libexec/open40vpn/plugins/libstrongswan-fvl-forticlient-vid.so

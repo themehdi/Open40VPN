@@ -3,13 +3,16 @@
 
 from __future__ import annotations
 
+import base64
 import json
 
 from open40vpn.updates.cache import CHECK_INTERVAL_SECONDS, should_auto_check
 from open40vpn.updates.checker import (
     GITHUB_API_LATEST,
+    GITHUB_API_ROOT,
     USER_AGENT,
     UpdateCheckError,
+    check_development_update,
     check_for_update,
     compare_to_latest,
     fetch_github_json,
@@ -203,3 +206,57 @@ def test_notify_once_per_version() -> None:
     assert should_notify_update(settings, "1.7.0") is False
     assert should_notify_update(settings, "1.8.0") is True
     assert should_notify_update(settings, "") is False
+
+
+def test_development_update_checks_only_development_and_pins_revision() -> None:
+    seen: list[str] = []
+    revision = "a" * 40
+
+    def fake(url: str) -> object:
+        seen.append(url)
+        if url == f"{GITHUB_API_ROOT}/commits/development":
+            return {"sha": revision}
+        if url == f"{GITHUB_API_ROOT}/contents/pyproject.toml?ref={revision}":
+            return {
+                "encoding": "base64",
+                "content": base64.b64encode(b'version = "2.7.5"\n').decode(),
+            }
+        raise AssertionError(f"Unexpected development update URL: {url}")
+
+    result = check_development_update("2.7.4", fetcher=fake)
+    assert result.status == "update_available"
+    assert result.channel == "development"
+    assert result.latest == "2.7.5"
+    assert result.revision == revision
+    assert seen == [
+        f"{GITHUB_API_ROOT}/commits/development",
+        f"{GITHUB_API_ROOT}/contents/pyproject.toml?ref={revision}",
+    ]
+    assert check_development_update("2.7.5", fetcher=fake).status == "up_to_date"
+    assert check_development_update("2.7.6", fetcher=fake).status == "up_to_date"
+
+
+def test_missing_development_branch_never_falls_back_to_main_or_stable() -> None:
+    seen: list[str] = []
+
+    def missing(url: str) -> object:
+        seen.append(url)
+        raise UpdateCheckError("GitHub release API returned HTTP 404")
+
+    result = check_development_update("2.7.4", fetcher=missing)
+    assert result.status == "error"
+    assert result.channel == "development"
+    assert result.latest is None
+    assert seen == [f"{GITHUB_API_ROOT}/commits/development"]
+
+
+def test_development_invalid_commit_stops_before_fetching_version() -> None:
+    seen: list[str] = []
+
+    def fake(url: str) -> object:
+        seen.append(url)
+        return {"sha": "main"}
+
+    result = check_development_update("2.7.4", fetcher=fake)
+    assert result.status == "error"
+    assert seen == [f"{GITHUB_API_ROOT}/commits/development"]

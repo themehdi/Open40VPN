@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
@@ -24,8 +25,15 @@ from PySide6.QtWidgets import (
 )
 
 from open40vpn.gui.certificate_dialog import CertificateTrustDialog
+from open40vpn.gui.history_dialog import (
+    HISTORY_KEY,
+    HistoryDialog,
+    persist_history,
+    persistence_enabled,
+)
 from open40vpn.gui.ipsec_connect import collect_ipsec_connect_credentials
 from open40vpn.gui.page_container import create_page_scroll_area
+from open40vpn.gui.traffic_graph import TrafficGraph
 from open40vpn.gui.windowing import dialog_parent_for
 from open40vpn.helper.protocol import CertificateInfo
 from open40vpn.metadata import CONNECTION_SSO_NOTICE
@@ -34,6 +42,7 @@ from open40vpn.profiles.model import ConnectionProfile
 from open40vpn.system.dependencies import ubuntu_install_command
 from open40vpn.vpn.backend import VpnBackend, VpnEvent
 from open40vpn.vpn.detect import locate_openfortivpn
+from open40vpn.vpn.history import ConnectionHistory
 from open40vpn.vpn.models import (
     BUSY_STATES,
     CANCELABLE_STATES,
@@ -42,6 +51,8 @@ from open40vpn.vpn.models import (
     VpnSnapshot,
     state_label,
 )
+from open40vpn.vpn.progress import ConnectionProgress
+from open40vpn.vpn.traffic_history import TrafficHistory, format_bytes
 
 TrustPrompt = Callable[..., bool]
 
@@ -57,6 +68,7 @@ class ConnectionPage(QWidget):
         *,
         locator=locate_openfortivpn,
         trust_prompt: TrustPrompt | None = None,
+        settings=None,
     ) -> None:
         super().__init__(parent)
         self._manager = manager
@@ -67,6 +79,12 @@ class ConnectionPage(QWidget):
         self._safe_auth_url: str | None = None
         self._last_trust_decision: bool | None = None
         self._shown_cert_sha: str | None = None
+        self._progress = ConnectionProgress()
+        self._traffic_history = TrafficHistory()
+        self._history_settings = settings
+        self._history = ConnectionHistory.from_json(
+            settings.value(HISTORY_KEY, "") if persistence_enabled(settings) else ""
+        )
 
         title = QLabel("Connection")
         title.setObjectName("pageTitle")
@@ -105,8 +123,17 @@ class ConnectionPage(QWidget):
         self._traffic_label = QLabel("—")
         self._rate_label = QLabel("—")
         form.addRow("Duration:", self._duration_label)
-        form.addRow("Tunnel bytes (RX / TX):", self._traffic_label)
+        form.addRow("Current counters (RX / TX):", self._traffic_label)
         form.addRow("Rate (RX / TX):", self._rate_label)
+        self._negotiated_label = QLabel("—")
+        self._negotiated_label.setObjectName("negotiatedIpsecSuites")
+        self._negotiated_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._negotiated_label.setWordWrap(True)
+        form.addRow("Negotiated IPsec:", self._negotiated_label)
+        self._traffic_graph = TrafficGraph()
+        self._traffic_peak = QLabel("RX (teal) / TX (orange)")
+        self._traffic_peak.setObjectName("trafficPeak")
+        self._traffic_peak.setWordWrap(True)
 
         form_frame = QFrame()
         form_frame.setLayout(form)
@@ -177,10 +204,21 @@ class ConnectionPage(QWidget):
         self._helper_hint.setVisible(False)
 
         self._failure_hint = QLabel("")
+        self._failure_hint.setTextFormat(Qt.TextFormat.PlainText)
         self._failure_hint.setWordWrap(True)
         self._failure_hint.setObjectName("connectionFailureHint")
         self._failure_hint.setVisible(False)
 
+        self._progress_label = QLabel("")
+        self._progress_label.setObjectName("connectionProgress")
+        self._progress_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._progress_label.setWordWrap(True)
+        self._progress_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._progress_label.hide()
+
+        self._history_button = QPushButton("Connection history…")
+        self._history_button.setObjectName("connectionHistoryButton")
+        self._history_button.clicked.connect(self._show_history)
         self._notice = QLabel(CONNECTION_SSO_NOTICE)
         self._notice.setWordWrap(True)
         self._notice.setObjectName("placeholderNotice")
@@ -191,13 +229,17 @@ class ConnectionPage(QWidget):
         layout.setSpacing(12)
         layout.addWidget(title)
         layout.addWidget(form_frame)
+        layout.addWidget(self._traffic_peak)
+        layout.addWidget(self._traffic_graph)
         layout.addWidget(self._action_button)
         layout.addWidget(self._reconnect_button)
         layout.addWidget(self._copy_url_button)
+        layout.addWidget(self._history_button)
         layout.addWidget(self._empty_hint)
         layout.addWidget(self._missing_hint)
         layout.addWidget(self._helper_hint)
         layout.addWidget(self._failure_hint)
+        layout.addWidget(self._progress_label)
         layout.addWidget(self._sso_hint)
         layout.addWidget(self._cert_hint)
         layout.addWidget(self._closing_hint)
@@ -224,6 +266,27 @@ class ConnectionPage(QWidget):
         self._display_traffic(self._vpn.snapshot())
 
     def _display_traffic(self, snapshot: VpnSnapshot) -> None:
+        now = time.monotonic()
+        self._traffic_history.observe(snapshot, now)
+        self._traffic_graph.set_samples(self._traffic_history.samples, now)
+        connected = snapshot.state is ConnectionState.CONNECTED
+        self._traffic_graph.setVisible(connected)
+        self._traffic_peak.setVisible(connected)
+        peak = self._traffic_history.peak()
+        self._traffic_peak.setText(
+            f"60 s peak: RX (teal) {format_bytes(peak[0])}/s · "
+            f"TX (orange) {format_bytes(peak[1])}/s"
+            if self._traffic_history.samples
+            else "RX (teal) / TX (orange) · waiting for samples"
+        )
+        self._negotiated_label.setText(
+            "\n".join(snapshot.ipsec_suites)
+            or (
+                "Not yet available"
+                if snapshot.state is ConnectionState.CONNECTED and snapshot.vpn_backend == "ipsec"
+                else "—"
+            )
+        )
         if snapshot.connected_since is None:
             self._duration_label.setText("—")
             self._traffic_label.setText("—")
@@ -238,7 +301,7 @@ class ConnectionPage(QWidget):
             self._traffic_label.setText("Unavailable")
             self._rate_label.setText("Unavailable")
             return
-        self._traffic_label.setText(f"{sample[0]:,} / {sample[1]:,}")
+        self._traffic_label.setText(f"{format_bytes(sample[0])} / {format_bytes(sample[1])}")
         rates = snapshot.traffic_rates
         self._rate_label.setText(
             "Sampling…" if rates is None else f"{rates[0] / 1024:.1f} / {rates[1] / 1024:.1f} KiB/s"
@@ -349,9 +412,18 @@ class ConnectionPage(QWidget):
         self._show_profile(profiles[selected_index])
         self.apply_snapshot(self._vpn.snapshot())
 
+    def _show_history(self) -> None:
+        dialog = HistoryDialog(self._history, self._history_settings, dialog_parent_for(self))
+        dialog.exec()
+
     def apply_snapshot(self, snapshot: VpnSnapshot) -> None:
         """Update status and buttons from a backend snapshot."""
+        if self._history.observe(snapshot, time.monotonic(), datetime.now(timezone.utc)):
+            persist_history(self._history, self._history_settings)
         self._display_traffic(snapshot)
+        progress = self._progress.observe(snapshot)
+        self._progress_label.setText(progress)
+        self._progress_label.setVisible(bool(progress))
         self._safe_auth_url = snapshot.safe_auth_url
         busy = snapshot.state in BUSY_STATES or snapshot.manual_reconnect
         profile = self.selected_profile()

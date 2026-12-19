@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open40vpn"
-version = "2.7.4"
+version = "2.7.5"
 description = "Independent Linux desktop client for SSL VPN and IPsec"
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }

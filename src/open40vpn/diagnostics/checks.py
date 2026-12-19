@@ -93,6 +93,7 @@ from open40vpn.vpn.ipsec.gateway_vid import (
     system_plugin_conf_present,
 )
 from open40vpn.vpn.models import ConnectionState, VpnSnapshot, state_label
+from open40vpn.vpn.progress import failure_guidance
 
 Which = Callable[[str], str | None]
 PathExists = Callable[[str], bool]
@@ -870,7 +871,7 @@ def check_connection_state(snapshot: VpnSnapshot) -> DiagnosticCheck:
         status = CheckStatus.FAIL
         reason = snapshot.last_failure_reason or snapshot.failure_reason or ""
         detail = sanitize_diagnostic_text(reason)
-        hint = "See Logs for redacted connection details."
+        hint = failure_guidance(snapshot.error_code)
     elif snapshot.state is ConnectionState.DISCONNECTED:
         status = CheckStatus.INFO
     summary = label

@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -43,11 +45,13 @@ from open40vpn.gui.profile_editor_dialog import ProfileEditorDialog
 from open40vpn.gui.windowing import dialog_parent_for
 from open40vpn.profiles.manager import ProfileManager
 from open40vpn.profiles.model import ConnectionProfile, ProfileNotFoundError
+from open40vpn.profiles.organization import ORGANIZATION_KEY, ProfileOrganization
 from open40vpn.profiles.transfer import (
     ProfileTransferError,
     write_exported_profile,
 )
 from open40vpn.profiles.vpn_xml import load_xml_import
+from open40vpn.profiles.xml_import_plan import prepare_xml_import
 from open40vpn.profiles.xml_psk import XmlPskError, decrypt_psk, requires_password
 from open40vpn.vpn.backend import VpnBackend
 from open40vpn.vpn.models import CONNECTABLE_STATES, ConnectionState, VpnSnapshot
@@ -76,6 +80,7 @@ class ProfilesPage(QWidget):
         *,
         on_connect: OnConnect | None = None,
         select_profile: SelectProfile | None = None,
+        settings=None,
     ) -> None:
         super().__init__(parent)
         self._manager = manager
@@ -83,6 +88,10 @@ class ProfilesPage(QWidget):
         self._on_connect = on_connect
         self._select_profile = select_profile
         self._snapshot: VpnSnapshot | None = None
+        self._organization_settings = settings
+        self._organization = ProfileOrganization.from_json(
+            settings.value(ORGANIZATION_KEY, "") if settings is not None else ""
+        )
         self._manager.add_change_listener(self.refresh)
 
         title = QLabel("Profiles")
@@ -166,6 +175,28 @@ class ProfilesPage(QWidget):
         empty_layout.addWidget(self._empty_restore, alignment=Qt.AlignmentFlag.AlignLeft)
         empty_layout.addStretch(1)
 
+        self._filters = QWidget()
+        filter_row = QHBoxLayout(self._filters)
+        filter_row.setContentsMargins(0, 0, 0, 0)
+        self._search = QLineEdit()
+        self._search.setObjectName("profileSearch")
+        self._search.setPlaceholderText("Search profiles")
+        self._search.setClearButtonEnabled(True)
+        self._group_filter = QComboBox()
+        self._group_filter.setObjectName("profileGroupFilter")
+        self._favorites_only = QCheckBox("Favorites only")
+        self._favorites_only.setObjectName("favoritesOnly")
+        filter_row.addWidget(self._search, 1)
+        filter_row.addWidget(self._group_filter)
+        filter_row.addWidget(self._favorites_only)
+        self._search.textChanged.connect(self.refresh)
+        self._group_filter.currentIndexChanged.connect(self.refresh)
+        self._favorites_only.toggled.connect(self.refresh)
+        self._no_matches = QLabel("No matching profiles. Clear or change the filters.")
+        self._no_matches.setObjectName("noMatchingProfiles")
+        self._no_matches.setWordWrap(True)
+        self._no_matches.hide()
+
         self._list = QWidget()
         self._list.setObjectName("profilesList")
         self._list_layout = QVBoxLayout(self._list)
@@ -180,6 +211,8 @@ class ProfilesPage(QWidget):
         layout.addLayout(header_row)
         layout.addWidget(self._feedback)
         layout.addWidget(self._empty)
+        layout.addWidget(self._filters)
+        layout.addWidget(self._no_matches)
         layout.addWidget(self._list, stretch=1)
 
         outer = QVBoxLayout(self)
@@ -199,6 +232,24 @@ class ProfilesPage(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
         profiles = self._manager.list_profiles()
+        if self._organization.prune(profiles):
+            self._save_organization()
+        previous_group = self._group_filter.currentData()
+        self._group_filter.blockSignals(True)
+        self._group_filter.clear()
+        self._group_filter.addItem("All groups", None)
+        self._group_filter.addItem("Ungrouped", "")
+        for group in sorted(set(self._organization.groups.values()), key=str.casefold):
+            self._group_filter.addItem(group, group)
+        group_index = self._group_filter.findData(previous_group)
+        self._group_filter.setCurrentIndex(max(0, group_index))
+        self._group_filter.blockSignals(False)
+        visible = self._organization.filter(
+            profiles,
+            query=self._search.text(),
+            group=self._group_filter.currentData(),
+            favorites_only=self._favorites_only.isChecked(),
+        )
         empty = not profiles
         self._empty.setVisible(empty)
         self._list.setVisible(not empty)
@@ -206,11 +257,42 @@ class ProfilesPage(QWidget):
         self._import_button.setVisible(not empty)
         self._backup_button.setVisible(not empty)
         self._restore_button.setVisible(not empty)
-        for profile in profiles:
+        self._filters.setVisible(not empty)
+        self._no_matches.setVisible(not empty and not visible)
+        for profile in visible:
             self._list_layout.addWidget(self._build_card(profile))
         if profiles:
             self._list_layout.addStretch(1)
         self._sync_connect_buttons()
+
+    def _save_organization(self) -> None:
+        if self._organization_settings is not None:
+            self._organization_settings.setValue(ORGANIZATION_KEY, self._organization.to_json())
+
+    def _toggle_favorite(self, profile_id: str) -> None:
+        if self._manager.get(profile_id) is not None:
+            self._organization.toggle_favorite(profile_id)
+            self._save_organization()
+            self.refresh()
+
+    def _edit_group(self, profile_id: str) -> None:
+        if self._manager.get(profile_id) is None:
+            return
+        group, accepted = QInputDialog.getText(
+            dialog_parent_for(self),
+            "Profile group",
+            "Group name (empty removes group):",
+            text=self._organization.groups.get(profile_id, ""),
+        )
+        if not accepted:
+            return
+        try:
+            self._organization.set_group(profile_id, group)
+        except ValueError as exc:
+            QMessageBox.warning(dialog_parent_for(self), "Invalid group", str(exc))
+            return
+        self._save_organization()
+        self.refresh()
 
     def apply_snapshot(self, snapshot: VpnSnapshot) -> None:
         """Update Connect availability from the shared VPN backend."""
@@ -286,42 +368,71 @@ class ProfilesPage(QWidget):
         return profile
 
     def _import_vpn_xml(
-        self, path: Path, *, interactive: bool = True, import_password: str | None = None
+        self,
+        path: Path,
+        *,
+        interactive: bool = True,
+        import_password: str | None = None,
+        update_existing: bool = False,
     ) -> ConnectionProfile | None:
-        """Preview and import profiles; encrypted PSKs go directly to the keyring."""
+        """Preview XML additions or explicitly chosen updates before saving."""
         try:
             payloads, encrypted = load_xml_import(path)
             for value in encrypted:
                 if value is not None:
                     requires_password(value)
-            password_required = any(value is not None for value in encrypted)
-            count = sum(value is not None for value in encrypted)
+            original = self._manager.list_profiles()
+            flags = [value is not None for value in encrypted]
+            if interactive:
+                try:
+                    proposed = prepare_xml_import(original, payloads, flags, update_existing=True)
+                except ProfileTransferError:
+                    proposed = None
+                if proposed is not None and proposed.update_count:
+                    choice = QMessageBox.question(
+                        dialog_parent_for(self),
+                        "Update matching profiles?",
+                        f"{proposed.update_count} profiles match by name, gateway and "
+                        "authentication. "
+                        "Update their settings (Yes), import separate copies (No), or cancel? "
+                        "Existing saved credentials are retained.",
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.No
+                        | QMessageBox.StandardButton.Cancel,
+                        QMessageBox.StandardButton.Cancel,
+                    )
+                    if choice == QMessageBox.StandardButton.Cancel:
+                        return None
+                    update_existing = choice == QMessageBox.StandardButton.Yes
+            plan = prepare_xml_import(original, payloads, flags, update_existing=update_existing)
+            self._ensure_xml_updates_allowed(plan.update_count)
+            # Only new profiles can receive XML PSKs. Updating an existing profile
+            # never overwrites an unreadable or previously saved keyring entry.
+            secrets = [
+                value if entry.before is None else None
+                for entry, value in zip(plan.entries, encrypted, strict=True)
+            ]
+            count = sum(value is not None for value in secrets)
             if interactive:
                 dialog = QMessageBox(dialog_parent_for(self))
-                dialog.setWindowTitle("Import XML")
+                dialog.setWindowTitle("Preview XML import")
                 dialog.setTextFormat(Qt.TextFormat.PlainText)
                 dialog.setText(
-                    f"Import {len(payloads)} IKEv2 SAML profiles?\n"
-                    "Existing names will be renamed rather than overwritten.\n"
-                    "Only Open40VPN encrypted PSKs are imported; Fortinet PSKs are ignored.\n"
-                    f"{count} profiles contain encrypted PSKs.\n"
-                    "Embedded browser settings, session resumption, scripts, "
-                    "client-side routes and DNS, and other EMS settings are not imported. "
-                    "Review each profile before connecting."
+                    f"Add {len(plan.entries) - plan.update_count} profiles; "
+                    f"update {plan.update_count} matching profiles.\n"
+                    f"Save {count} encrypted PSKs for new profiles.\n"
+                    "Existing credentials, default profile and local metadata are retained. "
+                    "Different gateways or authentication modes create separate profiles. "
+                    "Expand Show Details to review the changes before applying."
                 )
-                names = []
-                for payload in payloads:
-                    record = payload["profile"]
-                    assert isinstance(record, dict)
-                    names.append(f"{record['name']} — {record['gateway']}")
-                dialog.setDetailedText("\n".join(names))
+                dialog.setDetailedText(plan.preview())
                 dialog.setStandardButtons(
                     QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel
                 )
                 dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
                 if dialog.exec() != QMessageBox.StandardButton.Ok:
                     return None
-            if password_required and interactive:
+            if count and interactive:
                 import_password, accepted = QInputDialog.getText(
                     dialog_parent_for(self),
                     "XML import password",
@@ -332,21 +443,32 @@ class ProfilesPage(QWidget):
                     return None
             psks = [
                 decrypt_psk(value, import_password) if value is not None else None
-                for value in encrypted
+                for value in secrets
             ]
             try:
-                profiles = self._manager.import_profiles(payloads, psks=psks)
+                self._ensure_xml_updates_allowed(plan.update_count)
+                profiles = self._manager.apply_xml_import(plan, psks=psks)
             finally:
                 psks.clear()
         except (ProfileTransferError, OSError, XmlPskError) as exc:
             QMessageBox.warning(dialog_parent_for(self), "Import failed", str(exc))
             return None
         self._feedback.setText(
-            f"Imported {len(profiles)} VPN profiles; saved {count} encrypted PSKs securely. "
-            "Enter any missing PSKs and review settings before connecting."
+            f"Added {len(profiles) - plan.update_count}; updated {plan.update_count} profiles; "
+            f"saved {count} encrypted PSKs securely for new profiles. "
+            "Review settings before connecting."
         )
         self._feedback.show()
         return profiles[0] if profiles else None
+
+    def _ensure_xml_updates_allowed(self, update_count: int) -> None:
+        snapshot = self._current_snapshot()
+        if (
+            update_count
+            and snapshot is not None
+            and (snapshot.state not in CONNECTABLE_STATES or snapshot.reconnect_pending)
+        ):
+            raise ProfileTransferError("Disconnect the VPN before updating existing profiles.")
 
     def export_profile(self, profile_id: str, destination: Path | None = None) -> Path | None:
         """Export non-secret profile configuration. Never includes secrets."""
@@ -615,6 +737,7 @@ class ProfilesPage(QWidget):
 
         name = QLabel(profile.name)
         name.setObjectName("profileCardName")
+        name.setTextFormat(Qt.TextFormat.PlainText)
         name.setWordWrap(True)
 
         default_badge = QLabel("Default")
@@ -623,6 +746,7 @@ class ProfilesPage(QWidget):
 
         host = QLabel(f"{profile.vpn_type_label()} · {profile.gateway}:{profile.port}")
         host.setObjectName("profileCardHost")
+        host.setTextFormat(Qt.TextFormat.PlainText)
         host.setWordWrap(True)
 
         auth = QLabel(profile.auth_label())
@@ -644,6 +768,9 @@ class ProfilesPage(QWidget):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.addWidget(name, stretch=1)
         title_row.addWidget(default_badge)
+        if profile.id in self._organization.favorites:
+            favorite = QLabel("★ Favorite")
+            title_row.addWidget(favorite)
 
         meta_row = QHBoxLayout()
         meta_row.setContentsMargins(0, 0, 0, 0)
@@ -657,6 +784,11 @@ class ProfilesPage(QWidget):
         layout.setSpacing(6)
         layout.addLayout(title_row)
         layout.addWidget(host)
+        if group := self._organization.groups.get(profile.id):
+            group_label = QLabel(f"Group: {group}")
+            group_label.setTextFormat(Qt.TextFormat.PlainText)
+            group_label.setWordWrap(True)
+            layout.addWidget(group_label)
         layout.addLayout(meta_row)
         return card
 
@@ -683,6 +815,18 @@ class ProfilesPage(QWidget):
             lambda checked=False, pid=profile.id: self.set_default_profile(pid)
         )
         set_default.setEnabled(not self._manager.is_default(profile.id))
+        favorite_action = menu.addAction(
+            "Remove from favorites"
+            if profile.id in self._organization.favorites
+            else "Add to favorites"
+        )
+        favorite_action.setObjectName(f"profileFavoriteAction_{profile.id}")
+        favorite_action.triggered.connect(
+            lambda checked=False, pid=profile.id: self._toggle_favorite(pid)
+        )
+        group_action = menu.addAction("Set group…")
+        group_action.setObjectName(f"profileGroupAction_{profile.id}")
+        group_action.triggered.connect(lambda checked=False, pid=profile.id: self._edit_group(pid))
         menu.addSeparator()
         delete_action = menu.addAction("Delete")
         delete_action.setObjectName(f"profileDeleteAction_{profile.id}")

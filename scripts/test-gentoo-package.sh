@@ -22,6 +22,7 @@ read -r interpreter _ < /usr/libexec/open40vpn/vpn-helper
 interpreter="${interpreter#\#!}"
 [[ "$interpreter" =~ ^/usr/bin/python3\.[0-9]+$ ]]
 (cd /tmp && runuser -u builder -- env QT_QPA_PLATFORM=offscreen "$interpreter" -I /work/scripts/check-installed-gentoo.py)
+(cd /tmp && runuser -u builder -- env QT_QPA_PLATFORM=offscreen "$interpreter" -I /work/scripts/check-installed-single-instance.py)
 # Refuse uninstallation with private recovery state; do not remove profiles or shared deps.
 touch /run/charon.fvl.dns
 if runuser -u builder -- bash /work/uninstall.sh; then

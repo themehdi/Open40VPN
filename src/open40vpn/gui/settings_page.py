@@ -40,6 +40,7 @@ class SettingsPage(QWidget):
         on_always_on_top: Callable[[bool], None] | None = None,
         on_close_to_tray: Callable[[bool], None] | None = None,
         on_auto_reconnect: Callable[[bool], None] | None = None,
+        on_network_recovery: Callable[[bool], None] | None = None,
         on_auto_check_updates: Callable[[bool], None] | None = None,
         on_autostart: Callable[[bool], None] | None = None,
         log_buffer: LogBuffer | None = None,
@@ -50,6 +51,7 @@ class SettingsPage(QWidget):
         self._on_always_on_top = on_always_on_top
         self._on_close_to_tray = on_close_to_tray
         self._on_auto_reconnect = on_auto_reconnect
+        self._on_network_recovery = on_network_recovery
         self._on_auto_check_updates = on_auto_check_updates
         self._on_autostart = on_autostart
         self._log = log_buffer
@@ -91,6 +93,16 @@ class SettingsPage(QWidget):
             "SAML or certificate approval."
         )
         reconnect_note.setWordWrap(True)
+
+        self._network_recovery = QCheckBox("Reconnect active VPN after resume or uplink change")
+        self._network_recovery.setObjectName("networkRecoveryCheckbox")
+        self._network_recovery.setChecked(prefs.network_recovery)
+        self._network_recovery.toggled.connect(self._emit_network_recovery)
+        recovery_note = QLabel(
+            "Requires automatic reconnect for the active profile. May interrupt traffic; "
+            "does not bypass authentication or certificate approval."
+        )
+        recovery_note.setWordWrap(True)
 
         self._auto_check_updates = QCheckBox(
             "Check for updates automatically (at most once per day)"
@@ -137,6 +149,8 @@ class SettingsPage(QWidget):
         inner_layout.addWidget(self._autostart)
         inner_layout.addWidget(self._auto_reconnect)
         inner_layout.addWidget(reconnect_note)
+        inner_layout.addWidget(self._network_recovery)
+        inner_layout.addWidget(recovery_note)
         inner_layout.addWidget(self._auto_check_updates)
         inner_layout.addWidget(update_note)
         inner_layout.addWidget(backup_note)
@@ -169,6 +183,7 @@ class SettingsPage(QWidget):
         self._close_combo.setEnabled(tray_available)
         self._autostart.setChecked(prefs.autostart)
         self._auto_reconnect.setChecked(prefs.auto_reconnect)
+        self._network_recovery.setChecked(prefs.network_recovery)
         self._auto_check_updates.setChecked(prefs.auto_check_updates)
         self._updating = False
 
@@ -189,6 +204,10 @@ class SettingsPage(QWidget):
             return
         if self._on_auto_reconnect is not None:
             self._on_auto_reconnect(checked)
+
+    def _emit_network_recovery(self, checked: bool) -> None:
+        if not self._updating and self._on_network_recovery is not None:
+            self._on_network_recovery(checked)
 
     def _emit_auto_check_updates(self, checked: bool) -> None:
         if self._updating:

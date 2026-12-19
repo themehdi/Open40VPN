@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from open40vpn.helper.traffic import validate_negotiated_suites
+
 HELPER_VERSION = "0.9.1"  # helper capability token; independent of GUI patch releases
 PROTOCOL_VERSION = 1  # JSON-lines wire schema; additive hello fields do not bump this
 POLKIT_ACTION_ID = "com.open40vpn.manage-vpn"
@@ -172,6 +174,7 @@ class HelperEvent:
     capabilities: tuple[str, ...] = ()
     rx_bytes: int | None = None
     tx_bytes: int | None = None
+    ipsec_suites: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -234,6 +237,8 @@ def encode_event(event: HelperEvent) -> dict[str, Any]:
         payload["rx_bytes"] = event.rx_bytes
     if event.tx_bytes is not None:
         payload["tx_bytes"] = event.tx_bytes
+    if event.ipsec_suites:
+        payload["ipsec_suites"] = list(validate_negotiated_suites(event.ipsec_suites))
     return payload
 
 
@@ -276,6 +281,7 @@ def event_from_payload(payload: dict[str, Any]) -> HelperEvent:
         capabilities=advertised_helper_capabilities(payload.get("capabilities")),
         rx_bytes=_optional_counter(payload.get("rx_bytes")),
         tx_bytes=_optional_counter(payload.get("tx_bytes")),
+        ipsec_suites=validate_negotiated_suites(payload.get("ipsec_suites")),
     )
 
 

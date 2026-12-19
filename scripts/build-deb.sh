@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_NAME="open40vpn"
-VERSION="2.7.4"
+VERSION="2.7.5"
 REVISION="1"
 ARCH="amd64"
 DEB_VERSION="${VERSION}-${REVISION}"
@@ -142,8 +142,8 @@ mkdir -p "${DIST}" \
 # that writes the development path into pyvenv.cfg's command= line.
 env -u VIRTUAL_ENV "${SYSTEM_PYTHON}" -m venv "${STAGING}${VENV_DIR}"
 VENV_PY="${STAGING}${VENV_DIR}/bin/python"
-"${VENV_PY}" -m pip install --no-compile --no-deps "${ROOT}"
-"${VENV_PY}" -m pip install --no-compile --only-binary=:all: -r "${ROOT}/packaging/requirements-bundle.txt"
+"${VENV_PY}" -m pip install --no-cache-dir --no-compile --no-deps "${ROOT}"
+"${VENV_PY}" -m pip install --no-cache-dir --no-compile --only-binary=:all: -r "${ROOT}/packaging/requirements-bundle.txt"
 "${VENV_PY}" -m pip check
 "${VENV_PY}" -c "import keyring; import keyring.backends.SecretService; from PySide6 import QtWidgets" \
   || die "packaged venv is missing keyring Secret Service"

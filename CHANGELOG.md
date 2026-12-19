@@ -4,8 +4,20 @@
 
 Open40VPN is an independently maintained modification of [FortiGate VPN Linux GUI](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) by TimeWizard007. The first Open40VPN source release was [v2.5.0 on 2026-12-15](https://github.com/themehdi/Open40VPN/commit/46ce16e550ff0fb44a3250a55203f7b094812b9b). The upstream reference is [v1.6.2](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/commit/4b08e369959437373c2930493f94ba38241228e7); the exact imported revision is not established by the independent Git history. See [NOTICE](NOTICE) for attribution and the [upstream changelog](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/blob/4b08e369959437373c2930493f94ba38241228e7/CHANGELOG.md) for earlier upstream releases. All release entries below are Open40VPN releases.
 
-## [Unreleased]
+## [2.7.5] - 2026-12-19
 
+- Add read-only routing and per-link Split DNS inspection for the active VPN profile.
+- Preview XML profile additions and opt-in updates without replacing existing saved credentials.
+- Show observed connection stages and actionable diagnostic guidance for classified failures.
+- Display negotiated IKE and ESP suites from the private strongSwan daemon when available.
+- Add an opt-in single-packet connectivity and MTU probe for an explicit destination IP.
+- Add opt-in active VPN reconnection after resume or stable default-uplink changes.
+- Show a rolling 60-second RX/TX bandwidth graph, peak rates and readable counter units.
+- Add bounded connection history, with optional local persistence and a clear-history control.
+- Organize profiles with local groups, favorites, and searchable filters.
+- Restore the existing window on relaunch instead of starting a second GUI and tray icon; keep active VPN connections intact.
+- Keep Development updates on the dedicated development branch, separate from stable releases and main.
+- Build development updates in a configurable user-owned workspace instead of quota-limited /tmp, without duplicating pip wheel caches. Identify the specific recovery path blocking an update without deleting VPN state.
 - Clarify upstream origin and copyright, add modification notices, and include attribution in future packages and the About page.
 - Use independent product descriptions in package and desktop metadata.
 - Shorten the README, move installation and usage details into dedicated documentation, and recommend checksum-verified release packages. Distinguish checksums from independent signatures; source installers are downloaded and reviewed before execution.

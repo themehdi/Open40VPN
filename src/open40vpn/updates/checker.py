@@ -195,15 +195,16 @@ def check_for_update(
 
 
 GITHUB_API_ROOT = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}"
+DEVELOPMENT_BRANCH = "development"
 
 
 def check_development_update(
     installed: str, *, fetcher: Fetcher | None = None
 ) -> UpdateCheckResult:
-    """Read a version from one immutable main-branch revision, never execute it."""
+    """Read a version from one immutable development-branch revision, never execute it."""
     fetch = fetcher or fetch_github_json
     try:
-        branch = fetch(f"{GITHUB_API_ROOT}/commits/main")
+        branch = fetch(f"{GITHUB_API_ROOT}/commits/{DEVELOPMENT_BRANCH}")
         if not isinstance(branch, dict):
             raise UpdateCheckError("malformed branch response")
         revision = branch.get("sha")

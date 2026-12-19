@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from open40vpn import APP_NAME, __version__
+from open40vpn.desktop.network_recovery import NetworkRecovery, read_default_routes, suspend_offset
 from open40vpn.desktop.settings import (
     load_desktop_preferences,
     save_desktop_preferences,
@@ -136,12 +138,15 @@ class MainWindow(QMainWindow):
         self._tray: TrayController | None = None
         self._shutdown_complete.connect(self._finish_close, Qt.ConnectionType.QueuedConnection)
 
-        self._connection_page = ConnectionPage(self._profile_manager, self._vpn)
+        self._connection_page = ConnectionPage(
+            self._profile_manager, self._vpn, settings=self._settings
+        )
         self._profiles_page = ProfilesPage(
             self._profile_manager,
             self._vpn,
             on_connect=lambda: self.show_page("Connection"),
             select_profile=self._connection_page.select_profile,
+            settings=self._settings,
         )
         self._diagnostics_page = DiagnosticsPage(
             self._profile_manager,
@@ -157,6 +162,7 @@ class MainWindow(QMainWindow):
             on_always_on_top=self.set_always_on_top,
             on_close_to_tray=self.set_close_to_tray,
             on_auto_reconnect=self.set_auto_reconnect,
+            on_network_recovery=self.set_network_recovery,
             on_auto_check_updates=self.set_auto_check_updates,
             on_autostart=self.set_autostart,
             log_buffer=self._log_buffer,
@@ -242,6 +248,12 @@ class MainWindow(QMainWindow):
             self._tray.apply_snapshot(self._vpn.snapshot())
             self._tray.show()
         self._diagnostics_page.refresh(include_version=False)
+
+        self._network_recovery = NetworkRecovery()
+        self._network_timer = QTimer(self)
+        self._network_timer.setInterval(3000)
+        self._network_timer.timeout.connect(self._poll_network_recovery)
+        self._network_timer.start()
 
         self._apply_style()
         if self._prefs.auto_check_updates:
@@ -439,6 +451,24 @@ class MainWindow(QMainWindow):
         )
         save_desktop_preferences(self._settings, self._prefs)
 
+    def set_network_recovery(self, enabled: bool) -> None:
+        self._prefs = replace(self._prefs, network_recovery=bool(enabled))
+        save_desktop_preferences(self._settings, self._prefs)
+        self._network_recovery = NetworkRecovery()
+
+    def _poll_network_recovery(self) -> None:
+        if self._quit_started or not self._prefs.network_recovery:
+            return
+        snapshot = self._vpn.snapshot()
+        if self._network_recovery.observe(
+            snapshot,
+            enabled=self._prefs.network_recovery,
+            routes=read_default_routes(),
+            offset=suspend_offset(),
+            now=time.monotonic(),
+        ):
+            self._vpn.reconnect(expected_active_attempt=snapshot.attempt_id)
+
     def set_auto_reconnect(self, enabled: bool) -> None:
         self._prefs = replace(self._prefs, auto_reconnect=bool(enabled))
         save_desktop_preferences(self._settings, self._prefs)
@@ -493,6 +523,8 @@ class MainWindow(QMainWindow):
         self.restore_from_tray()
 
     def restore_from_tray(self) -> None:
+        if self._quit_started or self._close_finalized:
+            return
         self.showNormal()
         self.raise_()
         self.activateWindow()

@@ -20,6 +20,7 @@ from open40vpn import APP_NAME, __version__
 from open40vpn.gui.dependency_dialog import show_missing_dependency_dialog
 from open40vpn.gui.icons import application_icon
 from open40vpn.gui.main_window import MainWindow
+from open40vpn.gui.single_instance import SingleInstance
 from open40vpn.metadata import DESKTOP_FILENAME
 from open40vpn.runtime import detach_from_launcher_window, is_running_as_root
 from open40vpn.system.dependencies import (
@@ -48,7 +49,8 @@ def main(
 
     Returns:
         ``1`` if the process is root or required runtime libraries are missing.
-        Otherwise the Qt event-loop exit code.
+        Also returns ``1`` if instance ownership cannot be safely established,
+        ``0`` if an existing GUI handles the launch, or the Qt event-loop exit code.
     """
     args = list(sys.argv if argv is None else argv)
     desktop_autostart = "--desktop-autostart" in args[1:]
@@ -76,11 +78,22 @@ def main(
 
     app = _ensure_application(args, create_application)
     _configure_application(app)
-    window = (create_window or MainWindow)()
-    window.show()
-    if desktop_autostart:
-        window.schedule_login_connect()
-    return app.exec()
+    instance = SingleInstance()
+    try:
+        try:
+            if not instance.start(activate_existing=not desktop_autostart):
+                return 0
+        except OSError as exc:
+            print(f"{APP_NAME}: {exc}", file=sys.stderr)
+            return 1
+        window = (create_window or MainWindow)()
+        instance.set_activation_handler(window.restore_from_tray)
+        window.show()
+        if desktop_autostart:
+            window.schedule_login_connect()
+        return app.exec()
+    finally:
+        instance.close()
 
 
 def _present_root_block(

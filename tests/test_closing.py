@@ -341,6 +341,48 @@ def test_close_to_tray_hides_window(qapp, profile_manager: ProfileManager, tmp_p
     assert window.tray.active is False
 
 
+def test_relaunch_restores_connected_window_without_restarting_vpn(
+    qapp, profile_manager: ProfileManager, tmp_path
+) -> None:
+    from PySide6.QtTest import QTest
+
+    from open40vpn.gui.single_instance import SingleInstance
+
+    harness = VpnHarness()
+    profile_manager.add(name="Office", gateway="vpn.example.com", use_sso=False)
+    window = MainWindow(
+        profile_manager=profile_manager,
+        vpn_backend=harness.backend,
+        detect=_no_openfortivpn,
+        settings=QSettings(str(tmp_path / "ui.ini"), QSettings.Format.IniFormat),
+        tray_available=True,
+    )
+    primary = SingleInstance(tmp_path / "instance")
+    duplicate = SingleInstance(tmp_path / "instance")
+    try:
+        assert primary.start()
+        primary.set_activation_handler(window.restore_from_tray)
+        window.set_close_to_tray(True)
+        window._interactive_tray_hint = False
+        window.show()
+        window.connection_page._on_action_clicked()
+        harness.process.emit(_TUNNEL_READY)
+        process = harness.process
+        window.close()
+        assert window.isHidden()
+        assert not duplicate.start()
+        QTest.qWait(350)
+        assert window.isVisible()
+        assert window.tray.active
+        assert harness.backend.current_state() is ConnectionState.CONNECTED
+        assert harness.process is process and not process.terminate_called
+    finally:
+        duplicate.close()
+        primary.close()
+        window.request_quit()
+        _wait_finalized(qapp, window)
+
+
 def test_gui_tray_quit_after_hide_to_tray_finalizes(
     qapp, profile_manager: ProfileManager, tmp_path
 ) -> None:
