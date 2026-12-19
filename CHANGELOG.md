@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.7.5] - 2026-12-18
 
 - Add read-only routing and per-link Split DNS inspection for the active VPN profile.
 - Preview XML profile additions and opt-in updates without replacing existing saved credentials.

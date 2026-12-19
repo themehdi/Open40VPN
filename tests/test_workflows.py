@@ -95,10 +95,10 @@ def test_release_tests_actual_previous_package_upgrades() -> None:
     assert 'test -f "$plugin_dir/$new_plugin"' in script
     assert "ci-upgrade-profile" in script
     gentoo = (root / "scripts/test-gentoo-preflight.sh").read_text(encoding="utf-8")
-    assert "net-vpn/open40vpn-2.7.3" in gentoo
-    assert '"$version" == 2.7.4' in gentoo
-    assert '"$TAG" == v2.7.4' in release
-    assert "Published v2.7.3 to v2.7.4 upgrade passed." in script
+    assert "net-vpn/open40vpn-2.7.4" in gentoo
+    assert '"$version" == 2.7.5' in gentoo
+    assert '"$TAG" == v2.7.5' in release
+    assert "Published v2.7.4 to v2.7.5 upgrade passed." in script
     assert "ci-upgrade-profile" in gentoo
 
 

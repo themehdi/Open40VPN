@@ -162,7 +162,7 @@ jobs:
               '"'"'
               apt-get -s --no-remove install "/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
               candidate="/work/dist/open40vpn_${TAG#v}-1_${TARGET}_amd64.deb"
-              if [[ "$TAG" == v2.7.4 ]]; then
+              if [[ "$TAG" == v2.7.4 || "$TAG" == v2.7.5 ]]; then
                 bash scripts/test-package-upgrade.sh prepare "$candidate"
                 apt-get -y --no-remove --no-install-recommends install "$candidate"
                 bash scripts/test-package-upgrade.sh verify "$candidate"

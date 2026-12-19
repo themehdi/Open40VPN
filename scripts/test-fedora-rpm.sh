@@ -27,14 +27,14 @@ rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$rpmfile" | gre
 rpm -qpl "$rpmfile" | grep -Fx /usr/lib64/strongswan/plugins/libstrongswan-fvl-gateway-vid.so
 rpm -qp --recommends "$rpmfile" | grep -F "gnome-shell-extension-appindicator if gnome-shell"
 # Exercise the actual user-facing installer, including checksum and native ABI checks.
-if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.4 ]]; then
+if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.5 ]]; then
   CI=true bash scripts/test-package-upgrade.sh prepare "$rpmfile"
 fi
 runuser -u builder -- bash install.sh --rpm "$rpmfile"
 runuser -u builder -- /usr/lib/open40vpn/venv/bin/python -c "from open40vpn.vpn.ipsec.detect import discover_ipsec_backend; from open40vpn.vpn.ipsec.gateway_vid import plugin_is_installed; from PySide6 import QtWebEngineCore; assert discover_ipsec_backend().available; assert plugin_is_installed()"
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python /work/scripts/check-installed-rpm.py
 runuser -u builder -- env QT_QPA_PLATFORM=offscreen /usr/lib/open40vpn/venv/bin/python -I /work/scripts/check-installed-single-instance.py
-if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.4 ]]; then
+if [[ "$(rpm -qp --qf '%{VERSION}' "$rpmfile")" == 2.7.5 ]]; then
   CI=true bash scripts/test-package-upgrade.sh verify "$rpmfile"
 fi
 # Validate a real DNF upgrade from a lower-version CI fixture.

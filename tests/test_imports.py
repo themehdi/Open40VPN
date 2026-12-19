@@ -7,7 +7,7 @@ from __future__ import annotations
 def test_package_imports() -> None:
     import open40vpn
 
-    assert open40vpn.__version__ == "2.7.4"
+    assert open40vpn.__version__ == "2.7.5"
     assert open40vpn.APP_NAME == "Open40VPN"
 
 
