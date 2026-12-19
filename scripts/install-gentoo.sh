@@ -141,7 +141,7 @@ staging="$(mktemp -d)"
 trap 'rm -rf -- "$staging"' EXIT
 target="$staging/open40vpn-$version"
 mkdir "$target"
-cp -a src pyproject.toml README.md LICENSE CHANGELOG.md packaging native scripts "$target/"
+cp -a src pyproject.toml README.md LICENSE NOTICE CHANGELOG.md packaging native scripts "$target/"
 rm -f "$target/native/fvl-gateway-vid/"*.so "$target/native/fvl-gateway-vid/"*.o
 cp -a "${sources[0]%/src/libcharon}/." "$target/strongswan-source"
 # Archive owned by root, with no external symlink-following. Content-based

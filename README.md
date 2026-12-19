@@ -4,9 +4,11 @@
 
 **New in v2.7.4:** Per-profile IKE fragmentation and fragment-size settings, optional IPsec route MTU, and XML import of supported fragmentation and MTU settings. Existing profiles retain automatic route MTU by default.
 
-**Free, open-source SSL VPN and IPsec remote access for Linux.**
+**Independent, open-source SSL VPN and IPsec remote access for Linux.**
 
-We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on interoperability with enterprise VPN gateways, modern authentication, connection automation and practical diagnostics.
+We are developing a convenient desktop VPN client for corporate networks, BYOD and network professionals, with an emphasis on enterprise gateway interoperability, including compatible FortiGate gateways, modern authentication, connection automation and practical diagnostics.
+
+> **Project origin:** Open40VPN is a modified version of [FortiGate VPN Linux GUI](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) by TimeWizard007, licensed under GPL-3.0-or-later. Open40VPN has been independently maintained since December 15, 2026. It is not an official release of the upstream project and is not affiliated with or endorsed by Fortinet. See [NOTICE](NOTICE) for upstream attribution and [CHANGELOG](CHANGELOG.md) for Open40VPN changes.
 
 The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native PySide6 desktop interface. Open40VPN is an independent VPN client and does not provide endpoint-management integration. Users must comply with their organization's VPN access, authentication and applicable licensing requirements.
 
@@ -523,15 +525,11 @@ Historical version references in inherited documentation describe upstream devel
 
 ## Acknowledgments
 
-This is a modified GPL source snapshot, rebranded on 2026-12-15. It is not the original author's release.
-
-Special thanks to [**TimeWizard007**](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) for the original project and its foundation, and to the [**strongSwan project**](https://www.strongswan.org/) and [openfortivpn](https://github.com/adrienverge/openfortivpn) for their open-source VPN engines.
-
-Our development builds on that foundation with VPN XML profile interoperability, connection automation and desktop usability improvements. Original copyright notices are preserved. This repository contains a modified source snapshot with independent Git history.
+Special thanks to [TimeWizard007](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) for creating the original project, and to the [strongSwan project](https://www.strongswan.org/) and [openfortivpn contributors](https://github.com/adrienverge/openfortivpn) for their open-source VPN engines.
 
 ## License
 
-[GNU General Public License v3.0 or later](LICENSE).
+[GNU General Public License v3.0 or later](LICENSE). See [NOTICE](NOTICE) for copyright, project origin and third-party references.
 
 ## Trademarks and third-party references
 

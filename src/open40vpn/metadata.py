@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TimeWizard007 (upstream).
+# Copyright (C) 2026 Mehdi and Open40VPN contributors (modifications).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Project identity: name, URLs, author, and license.
 
 GUI, tray, About, and diagnostics should import from here instead of
@@ -28,6 +31,9 @@ ABOUT_LICENSE_TEXT = (
     "GNU General Public License v3.0 or later.\n\n"
     "You may use, study, modify, and redistribute this software under the terms "
     "of the license.\n\n"
+    "Based on FortiGate VPN Linux GUI by TimeWizard007 (Copyright 2026). "
+    "Independently modified for Open40VPN since 2026-12-15. "
+    "See the project NOTICE for attribution.\n\n"
     "This project is independent and is not affiliated with, sponsored by, or "
     "endorsed by Fortinet."
 )

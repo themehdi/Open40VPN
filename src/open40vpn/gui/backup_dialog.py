@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TimeWizard007 (upstream).
+# Copyright (C) 2026 Mehdi and Open40VPN contributors (modifications).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Password and confirmation dialogs for encrypted Backup/Restore."""
 
 from __future__ import annotations

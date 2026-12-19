@@ -2,12 +2,12 @@
 Type=Application
 Version=1.0
 Name=Open40VPN
-Comment=Native Linux desktop client for FortiGate SSL VPN with SAML/SSO
+Comment=Independent Linux desktop client for SSL VPN and IPsec
 TryExec=open40vpn
 Exec=open40vpn
 Icon=open40vpn
 Terminal=false
 Categories=Network;Security;
-Keywords=VPN;FortiGate;SSL;IPsec;IKEv1;IKEv2;
+Keywords=VPN;SSL;IPsec;IKEv1;IKEv2;SAML;SSO;
 StartupNotify=true
 StartupWMClass=open40vpn

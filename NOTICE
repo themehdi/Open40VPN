@@ -1,0 +1,54 @@
+Open40VPN
+Copyright (C) 2026 Mehdi (@themehdi) and Open40VPN contributors
+(for Open40VPN contributions)
+
+Upstream project: FortiGate VPN Linux GUI
+Copyright (C) 2026 TimeWizard007
+https://github.com/TimeWizard007/fortigate-vpn-linux-gui
+
+Open40VPN is a modified distribution of the upstream GPL source, with
+independent Git history. Its first source release was on 2026-12-15:
+https://github.com/themehdi/Open40VPN/commit/46ce16e550ff0fb44a3250a55203f7b094812b9b
+
+Upstream reference: v1.6.2, commit 4b08e369959437373c2930493f94ba38241228e7
+https://github.com/TimeWizard007/fortigate-vpn-linux-gui/commit/4b08e369959437373c2930493f94ba38241228e7
+This was the latest upstream commit before the Open40VPN initial commit.
+The exact imported source revision cannot be established from Open40VPN's
+independent Git history alone; the reference is not a verified fork point.
+
+Open40VPN changes since 2026-12-15 include:
+- Independent naming and branding.
+- XML profile import, including supported protected PSKs.
+- Connection automation, tray controls and optional embedded SAML sign-in.
+- Per-profile IPsec transport settings, including IKE fragmentation and route MTU.
+- Distribution-specific DEB, RPM and experimental Gentoo packaging, installers,
+  uninstallers and in-app updates for supported package formats.
+
+See CHANGELOG.md for the Open40VPN release history. Upstream release history:
+https://github.com/TimeWizard007/fortigate-vpn-linux-gui/blob/4b08e369959437373c2930493f94ba38241228e7/CHANGELOG.md
+
+The upstream copyright and license notices remain applicable to inherited
+code and artwork. Open40VPN is licensed under the GNU General Public License,
+version 3 or (at your option) any later version (GPL-3.0-or-later).
+See LICENSE for the license text. This software is provided without warranty
+as described in that license.
+
+Third-party components (distinct projects and licenses):
+- openfortivpn: https://github.com/adrienverge/openfortivpn
+  Copyright: Adrien Vergé and openfortivpn contributors.
+  DEB/RPM builds include a private openfortivpn 1.24.1 built from source;
+  Gentoo uses the distribution package. See packaging/debian/copyright and
+  the component's license.
+- strongSwan: https://www.strongswan.org/
+  Open40VPN uses distribution strongSwan packages and builds an
+  application-owned compatibility plugin against matching headers.
+- PySide6/Qt: https://www.qt.io/qt-for-python
+  DEB/RPM builds include upstream wheels in a private Python environment.
+  Their own licenses and notices, including those of other Python
+  dependencies, continue to apply. See the individual components' notices.
+
+Fortinet, FortiGate, FortiClient and FortiOS are trademarks of Fortinet, Inc.
+References to them are for identification and interoperability only.
+Open40VPN is independent and is not sponsored, supported, certified or
+endorsed by Fortinet or the upstream project. The icon is adapted from the
+upstream generic network-node artwork and is not a Fortinet logo.

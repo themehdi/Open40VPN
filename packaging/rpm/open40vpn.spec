@@ -6,7 +6,7 @@
 Name: open40vpn
 Version: %{app_version}
 Release: 1%{?dist}
-Summary: Open-source SSL VPN and IPsec desktop client
+Summary: Independent Linux desktop client for SSL VPN and IPsec
 License: GPL-3.0-or-later
 URL: https://github.com/themehdi/Open40VPN
 ExclusiveArch: x86_64

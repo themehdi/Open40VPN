@@ -5,8 +5,10 @@ Source: https://github.com/TimeWizard007/fortigate-vpn-linux-gui
 
 Files: *
 Copyright: 2026 TimeWizard007
+           2026 Mehdi (@themehdi) and Open40VPN contributors (Open40VPN changes)
 License: GPL-3.0-or-later
-Comment: The generated Ubuntu package installs a private Python environment
+Comment: Modified for Open40VPN since 2026-12-15. See NOTICE for project origin.
+ The generated Ubuntu package installs a private Python environment
  under /usr/lib/open40vpn/venv that includes PySide6/Qt wheels
  from PyPI. Ubuntu 24.04 does not ship python3-pyside6. Those bundled files
  keep their upstream licenses (typically LGPL for Qt/PySide). This source
@@ -25,8 +27,10 @@ Comment: Built at package-build time from the upstream openfortivpn 1.24.1
 
 Files: src/open40vpn/resources/icons/open40vpn.svg
 Copyright: 2026 TimeWizard007
+           2026 Mehdi (@themehdi) and Open40VPN contributors (adaptations)
 License: GPL-3.0-or-later
-Comment: Original project artwork. Not a Fortinet or FortiGate logo.
+Comment: Adapted from upstream's original generic network-node artwork.
+ Not a Fortinet or FortiGate logo.
 
 License: GPL-3.0-or-later
  This program is free software: you can redistribute it and/or modify

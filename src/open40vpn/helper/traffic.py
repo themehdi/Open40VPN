@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Open40VPN project source (2026).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Read only counters belonging to the application-owned VPN."""
 
 from __future__ import annotations

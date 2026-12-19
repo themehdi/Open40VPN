@@ -240,3 +240,19 @@ def test_rocky_rpm_requires_appindicator_only_on_gnome() -> None:
     assert "Requires: (gnome-shell-extension-appindicator if gnome-shell)" in spec
     assert "Release: 1.el%{rocky_major}" in spec
     assert "Recommends: (gnome-shell-extension-appindicator if gnome-shell)" not in spec
+
+
+def test_project_attribution_and_package_notices() -> None:
+    notice = (ROOT / "NOTICE").read_text(encoding="utf-8")
+    assert "Copyright (C) 2026 TimeWizard007" in notice
+    assert "GPL-3.0-or-later" in notice
+    assert "2026-12-15" in notice
+    assert "[NOTICE](NOTICE)" in (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in ("build-deb.sh", "build-rpm.sh"):
+        script = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert '"${ROOT}/NOTICE"' in script
+        assert '"${STAGING}/usr/share/doc/${PACKAGE_NAME}/NOTICE"' in script
+    gentoo = (ROOT / "scripts/install-gentoo.sh").read_text(encoding="utf-8")
+    assert "LICENSE NOTICE CHANGELOG.md" in gentoo
+    ebuild = (ROOT / "packaging/gentoo/open40vpn.ebuild.in").read_text(encoding="utf-8")
+    assert "dodoc NOTICE LICENSE" in ebuild

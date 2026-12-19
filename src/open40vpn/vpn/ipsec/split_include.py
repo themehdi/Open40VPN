@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 TimeWizard007 (upstream).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Parse FortiGate IKEv2 Mode Config split-include and DNS attributes.
 
 Stock strongSwan 5.9.13 installs CHILD_SA ``remote_ts = 0.0.0.0/0`` for

@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Open40VPN project source (2026).
+# Part of Open40VPN, independently maintained since 2026-12-15. See NOTICE.
 """Opt-in IKEv2 SAML web view; worker threads never access Qt widgets."""
 
 from __future__ import annotations
