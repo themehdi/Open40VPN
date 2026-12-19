@@ -114,6 +114,16 @@ replaces the migrated files. Gentoo remains a manual Portage upgrade.
 Same-version development rebuilds require manual reinstallation; the
 existing updater only offers newer application versions.
 
+Source builds use a workspace under the user's cache directory rather than
+`/tmp`. The Qt bundle can need substantial free space, even when the package
+download is small. Set `OPEN40VPN_BUILD_DIR` to an absolute writable path on
+another filesystem if the default cache filesystem is quota-limited. Pip
+temporary files use the selected workspace and builds do not store additional
+wheel caches. Failed builds are retained at the path printed by the installer;
+inspect or remove that specific failed build after troubleshooting.
+The updater identifies the exact recovery-state path that blocks an update;
+never delete DNS or route journals merely to bypass the safety check.
+
 ## Validation before stable release
 
 - Exercise SSL and IKEv1/IKEv2 VPNs against a real FortiGate, including

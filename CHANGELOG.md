@@ -13,6 +13,7 @@
 - Organize profiles with local groups, favorites, and searchable filters.
 - Restore the existing window on relaunch instead of starting a second GUI and tray icon; keep active VPN connections intact.
 - Keep Development updates on the dedicated development branch, separate from stable releases and main.
+- Build development updates in a configurable user-owned workspace instead of quota-limited /tmp, without duplicating pip wheel caches. Identify the specific recovery path blocking an update without deleting VPN state.
 
 ## [2.7.4] - 2026-12-18
 

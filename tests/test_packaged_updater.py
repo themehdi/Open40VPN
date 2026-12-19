@@ -229,3 +229,33 @@ class RPMUpdaterTests(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "Unsupported architecture"),
         ):
             UPDATER.target()
+
+
+class RecoveryGuardTests(unittest.TestCase):
+    def test_reports_the_path_that_blocks_the_update(self):
+        state = "/run/charon.fvl.dns"
+
+        def run(args, **kwargs):
+            return type(
+                "Result", (), {"returncode": 0 if args == ["sudo", "test", "-e", state] else 1}
+            )()
+
+        with (
+            patch.object(UPDATER, "output", return_value=""),
+            patch.object(UPDATER.subprocess, "run", side_effect=run),
+            self.assertRaisesRegex(RuntimeError, state),
+        ):
+            UPDATER.ensure_idle()
+
+    def test_failed_state_probe_is_not_treated_as_absent(self):
+        def run(args, **kwargs):
+            return type("Result", (), {"returncode": 2 if args[1] == "test" else 1})()
+
+        with (
+            patch.object(UPDATER, "output", return_value=""),
+            patch.object(UPDATER.subprocess, "run", side_effect=run),
+            self.assertRaisesRegex(
+                RuntimeError, "Could not check recovery state at /run/charon.fvl.conf"
+            ),
+        ):
+            UPDATER.ensure_idle()

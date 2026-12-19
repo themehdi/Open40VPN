@@ -47,6 +47,11 @@ wydaniem pozostaje v2.7.4 do zakończenia procesu wydania v2.7.5.
   jednorazowe dostosowanie lokalnego mechanizmu aktualizacji; instrukcja
   znajduje się w wersji angielskiej. Gentoo wymaga ręcznej aktualizacji.
 
+- **Instalacja:** kompilacja używa katalogu pamięci podręcznej użytkownika,
+  a nie `/tmp`. Zmienna `OPEN40VPN_BUILD_DIR` pozwala wybrać inny dostępny
+  system plików. Aktualizator wskazuje konkretną ścieżkę stanu VPN, która
+  blokuje aktualizację, i nie usuwa tego stanu.
+
 Przed udostępnieniem diagnostyki sprawdź adresy sieciowe, domeny DNS i nazwy
 profili. Przed stabilnym wydaniem wymagane są testy połączeń z rzeczywistą
 bramą FortiGate, testy wznowienia i zmiany sieci oraz pełna macierz budowy,

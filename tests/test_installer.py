@@ -90,3 +90,42 @@ def test_gentoo_native_installer_is_opt_in() -> None:
     uninstall = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
     assert 'sudo emerge --ask=n --unmerge "=$installed::open40vpn-local"' in uninstall
     assert "emerge --depclean" not in uninstall
+
+
+def test_source_workspace_uses_cache_or_explicit_filesystem(tmp_path) -> None:
+    script = (ROOT / "install.sh").read_text(encoding="utf-8")
+    setup = script[script.index("WORK_BASE=") : script.index("checkout_source()")]
+    for base in (None, tmp_path / "alternate build disk"):
+        env = {
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(tmp_path / "home"),
+            "XDG_CACHE_HOME": str(tmp_path / "user cache"),
+        }
+        if base is not None:
+            env["OPEN40VPN_BUILD_DIR"] = str(base)
+        expected = base or tmp_path / "user cache" / "open40vpn-builds"
+        result = subprocess.run(
+            [
+                "bash",
+                "-euc",
+                'die() { echo "$*" >&2; exit 1; }\n'
+                + setup
+                + 'test "$TMPDIR" = "$WORK/tmp"\ntest -d "$TMPDIR"\n'
+                + 'printf "WORK=%s\\n" "$WORK"',
+            ],
+            env=env,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        work = Path(
+            next(line[5:] for line in result.stdout.splitlines() if line.startswith("WORK="))
+        )
+        assert work.parent == expected
+        assert not work.exists()
+
+
+def test_package_builds_do_not_duplicate_wheel_caches() -> None:
+    for name in ("build-deb.sh", "build-rpm.sh"):
+        script = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert script.count("pip install --no-cache-dir --no-compile") == 2

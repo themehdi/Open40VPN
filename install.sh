@@ -36,6 +36,7 @@ Ubuntu 26.04 LTS is supported; Gentoo amd64 glibc/systemd is experimental.
 --enable-resolved           Consent to installing systemd-resolved if missing.
 --disable-idle-strongswan   Consent to disable an empty, idle system daemon.
 These DNS/service flags apply only to Debian-based targets. Fedora/Rocky/Gentoo leave system services unchanged.
+Source builds use the user's cache filesystem; set OPEN40VPN_BUILD_DIR to an alternate absolute directory with sufficient space.
 EOF
 }
 while (($#)); do
@@ -103,7 +104,13 @@ if pgrep -f "python[^ ]* -m open40vpn|/usr/libexec/open40vpn/vpn-helper" >/dev/n
   die "Disconnect and close Open40VPN before installing."
 fi
 sudo -v
-WORK="$(mktemp -d /tmp/open40vpn-install.XXXXXXXX)"
+# A bundled Qt build expands well beyond its downloaded wheel size. On
+# desktops /tmp may be quota-limited or a small tmpfs. Prefer persistent
+# user-owned storage, and keep pip's temporary files on that same filesystem.
+WORK_BASE="${OPEN40VPN_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/open40vpn-builds}"
+[[ "$WORK_BASE" == /* ]] || die "OPEN40VPN_BUILD_DIR must be an absolute path."
+mkdir -p -m 0700 -- "$WORK_BASE" || die "Cannot create build directory: $WORK_BASE"
+WORK="$(mktemp -d "$WORK_BASE/open40vpn-install.XXXXXXXX")" || die "Cannot allocate build workspace in $WORK_BASE. Check disk quota and free space."
 chmod 0755 "$WORK"
 cleanup() {
   rc=$?
@@ -112,6 +119,10 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+mkdir -m 0700 -- "$WORK/tmp"
+export TMPDIR="$WORK/tmp"
+printf "Build workspace: %s\n" "$WORK"
+df -h -- "$WORK" || true
 checkout_source() {
   if [[ -n $REVISION ]]; then
     git init -q "$WORK/source"

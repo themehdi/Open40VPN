@@ -104,8 +104,13 @@ def ensure_idle():
     ):
         for check in ("-e", "-L"):
             result = subprocess.run(["sudo", "test", check, path], check=False)
+            if result.returncode == 0:
+                raise RuntimeError(
+                    f"Private VPN or development state remains at {path}; "
+                    "disconnect and recover first. No state was removed."
+                )
             if result.returncode != 1:
-                raise RuntimeError("Private VPN or development state remains; recover first.")
+                raise RuntimeError(f"Could not check recovery state at {path}; update stopped.")
 
 
 def package_names(version, distro):
