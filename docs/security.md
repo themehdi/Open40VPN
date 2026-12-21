@@ -15,6 +15,15 @@ See [security documentation](en/security.md) and [security reporting](../SECURIT
 
 Use **Diagnostics → Run diagnostics** and the Logs page to investigate connection failures. If UDP/500 or UDP/4500 is occupied by another IKE daemon, application IPsec cannot start. For SSL SAML, verify that the effective openfortivpn binary supports `--saml-login`. SSL split DNS requires systemd-resolved and a compatible helper.
 
+For XRDP or other remote desktop sessions in v2.7.6, approve the administrator
+authentication prompt from your desktop polkit agent. On LXQt, check that
+`lxqt-policykit-agent` is running in your own session. Diagnostics reports
+logind's session classification but does not request privileges. If authorization
+fails, run `pkexec /usr/libexec/open40vpn/vpn-helper --version` as your regular
+user (without sudo) and check the exit code. This only tests helper authorization;
+it does not establish a connection. Do not run the GUI as root or change global
+polkit permissions.
+
 When reporting an issue, include the Linux distribution, build version, VPN type, firewall OS version if known, and a sanitized diagnostic report. Never publish real credentials, tokens or confidential network configurations.
 
 For installation trust, see [release verification](install/verification.md).

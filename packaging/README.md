@@ -5,11 +5,13 @@ Host-specific amd64 packaging for live-tested Ubuntu 24.04 LTS, Ubuntu 26.04 LTS
 The GUI is never installed setuid and never launched with pkexec. The
 privileged helper remains `/usr/libexec/open40vpn/vpn-helper`
 and polkit action `com.open40vpn.manage-vpn`. That action uses
-`allow_active=yes` with `allow_inactive=no` and `allow_any=no`: an active
-local desktop user can start the helper without an administrator password.
-The helper still runs as root and performs privileged networking. Package
-install and upgrade still require administrator privileges. Packaged
-**2.7.4** ships helper **0.9.1** (`protocol_version` remains 1) including
+`allow_active=yes` with `allow_inactive=auth_admin` and `allow_any=auth_admin`
+in v2.7.6: an active local desktop user can start the helper without an
+administrator password; remote and inactive sessions require explicit administrator
+authentication through polkit (no cached authorization). The helper still runs as
+root and performs privileged networking. Package
+install and upgrade still require administrator privileges. The upcoming
+**2.7.6** source uses helper **0.9.1** (`protocol_version` remains 1) including
 IKEv2 SAML/SSO, opt-in SSL Split DNS (`ssl_resolved_dns`), and the
 application-owned FortiClient Vendor ID plugin used only by the private
 IKEv2 SSO charon. The inherited VPN backend and new features require integration validation. `sudo ./scripts/install-dev-helper.sh`

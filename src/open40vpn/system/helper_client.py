@@ -12,9 +12,11 @@ import shutil
 import subprocess
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from open40vpn.diagnostics.sanitization import sanitize_diagnostic_text
 from open40vpn.helper.handshake import is_valid_helper_version, parse_helper_hello_output
 from open40vpn.helper.ike_ports import free_ike_port_report
 from open40vpn.helper.protocol import (
@@ -37,7 +39,6 @@ from open40vpn.helper.validation import (
 )
 from open40vpn.vpn.capabilities import OpenfortivpnCapabilities
 from open40vpn.vpn.ipsec.detect import IpsecBackendCapabilities
-from open40vpn.vpn.log_redaction import redact_log_line
 from open40vpn.vpn.process import ProcessFactory, default_process_factory
 
 HelperListener = Callable[[HelperEvent], None]
@@ -53,6 +54,7 @@ _CAPABILITY_MISMATCH = (
 )
 _STARTUP_FAILED = "The privileged VPN helper failed to start."
 _DETAIL_LIMIT = 400
+_AUTHORIZATION_TIMEOUT = 120.0
 
 
 class HelperClient(Protocol):
@@ -198,6 +200,14 @@ class InProcessHelperClient:
         _ensure_ipsec_capabilities(probe, validated)
         self._listener = listener
         self._service.set_listener(listener)
+        listener(
+            HelperEvent(
+                kind=HelperEventKind.HELLO,
+                helper_version=HELPER_VERSION,
+                protocol_version=PROTOCOL_VERSION,
+                capabilities=self._capabilities,
+            )
+        )
         self._service.connect(validated, credentials=credentials)
 
     def disconnect(self, *, wait: bool = True, grace_seconds: float | None = None) -> None:
@@ -222,6 +232,22 @@ class InProcessHelperClient:
         self._service.wait_for_ipsec_setup(timeout=timeout)
 
 
+@dataclass
+class _HelperSession:
+    proc: subprocess.Popen[str]
+    listener: HelperListener
+    payload: dict[str, object]
+    required: frozenset[str]
+    credentials: object | None = field(repr=False)
+    authorized: bool = False
+    stopping: bool = False
+    finished: bool = False
+    stderr: str = field(default="", repr=False)
+    stderr_done: threading.Event = field(default_factory=threading.Event)
+    done: threading.Event = field(default_factory=threading.Event)
+    timeout: threading.Timer | None = None
+
+
 class PolkitHelperClient:
     """Launch the installed helper through pkexec. Never uses sudo."""
 
@@ -236,6 +262,7 @@ class PolkitHelperClient:
         expected_version: str = HELPER_VERSION,
         expected_protocol: int = PROTOCOL_VERSION,
         version_runner: Callable[[list[str]], subprocess.CompletedProcess[str]] | None = None,
+        authorization_timeout: float = _AUTHORIZATION_TIMEOUT,
     ) -> None:
         self._helper_path = resolve_helper_path(helper_path)
         self._pkexec_name = pkexec_name
@@ -245,14 +272,12 @@ class PolkitHelperClient:
         self._expected_version = expected_version
         self._expected_protocol = expected_protocol
         self._version_runner = version_runner or _run_version
-        self._proc: subprocess.Popen[str] | None = None
-        self._reader: threading.Thread | None = None
-        self._listener: HelperListener | None = None
+        self._session: _HelperSession | None = None
+        self._authorization_timeout = authorization_timeout
         self._lock = threading.Lock()
         self._running = False
         self._pid: int | None = None
         self._argv: tuple[str, ...] = ()
-        self._hello_version: str | None = None
 
     @property
     def process(self) -> object | None:
@@ -271,7 +296,10 @@ class PolkitHelperClient:
             detail = _safe_startup_detail(hello.detail)
             if hello.status == "ok" and hello.helper_version:
                 version = hello.helper_version
-                mismatch = version != self._expected_version
+                mismatch = version != self._expected_version or (
+                    hello.protocol_version is not None
+                    and hello.protocol_version != self._expected_protocol
+                )
                 capabilities = hello.capabilities
             else:
                 handshake_failed = True
@@ -303,6 +331,18 @@ class PolkitHelperClient:
         listener: HelperListener,
         credentials: object | None = None,
     ) -> None:
+        try:
+            self._connect(request, listener, credentials)
+        except Exception:
+            _wipe_credentials(credentials)
+            raise
+
+    def _connect(
+        self,
+        request: ConnectRequest,
+        listener: HelperListener,
+        credentials: object | None,
+    ) -> None:
         probe = self.probe()
         if probe.status == "missing":
             raise HelperError("HELPER_NOT_AVAILABLE", "The privileged VPN helper is not installed.")
@@ -314,7 +354,8 @@ class PolkitHelperClient:
         if probe.version_mismatch:
             raise HelperError("HELPER_VERSION_MISMATCH", _VERSION_MISMATCH)
         if probe.status == "startup_failed":
-            raise HelperError("HELPER_STARTUP_FAILED", _STARTUP_FAILED)
+            detail = f" {probe.startup_detail}" if probe.startup_detail else ""
+            raise HelperError("HELPER_STARTUP_FAILED", _STARTUP_FAILED + detail)
         validated = connect_request_from_fields(
             gateway=request.gateway,
             port=request.port,
@@ -326,9 +367,7 @@ class PolkitHelperClient:
             dns=None if request.dns is None else request.dns.to_json(),
         )
         _ensure_ipsec_capabilities(probe, validated)
-        self._listener = listener
-        self._ensure_session()
-        payload = {
+        payload: dict[str, object] = {
             "id": validated.request_id or "connect",
             "operation": "connect",
             "gateway": validated.gateway,
@@ -341,49 +380,56 @@ class PolkitHelperClient:
             payload["ipsec"] = validated.ipsec
         if validated.dns is not None and validated.dns.is_split():
             payload["dns"] = validated.dns.to_json()
-        self._send(payload)
-        if credentials is not None:
-            self._send(
-                {
-                    "operation": "credentials",
-                    "psk": getattr(credentials, "psk", ""),
-                    "username": getattr(credentials, "username", ""),
-                    "password": getattr(credentials, "password", ""),
-                }
-            )
-            wipe = getattr(credentials, "wipe", None)
-            if callable(wipe):
-                wipe()
+        self._start_session(
+            listener, payload, required_helper_capabilities_for_request(validated), credentials
+        )
 
     def disconnect(self, *, wait: bool = True, grace_seconds: float | None = None) -> None:
-        del grace_seconds
-        proc = self._proc
-        if proc is None or proc.poll() is not None:
-            self._running = False
-            return
-        try:
-            self._send({"operation": "disconnect"})
-        except Exception:
-            pass
-        if wait:
+        with self._lock:
+            session = self._session
+            if session is None or session.finished:
+                return
+            session.stopping = True
+            pending = not session.authorized
+            if not pending:
+                try:
+                    self._write(session, {"operation": "disconnect"})
+                except (OSError, ValueError):
+                    pass
+                # EOF also requests helper cleanup; no privileged signal is needed.
+                self._close_input(session)
+        if pending:
+            # Cancel authorization without ever sending a connect request or secrets.
+            self._finish(session, HelperEvent(kind=HelperEventKind.EXIT, exit_code=0), abort=True)
+        elif wait:
             try:
-                proc.wait(timeout=8)
-            except Exception:
-                proc.kill()
-        self._running = False
+                session.proc.wait(timeout=8 if grace_seconds is None else max(1, grace_seconds))
+                session.done.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                # The child may already be root. Closing stdin is the safe cleanup path.
+                self._close_input(session)
 
     def request_traffic(self, request_id: str) -> None:
-        if self.is_running():
-            self._send({"operation": "status", "id": request_id})
+        with self._lock:
+            session = self._session
+            if (
+                session is not None
+                and session.authorized
+                and not session.stopping
+                and self._running
+            ):
+                try:
+                    self._write(session, {"operation": "status", "id": request_id})
+                except (OSError, ValueError):
+                    pass  # The reader reports the process exit.
 
     def close(self) -> None:
         self.disconnect(wait=True)
-        proc = self._proc
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
 
     def is_running(self) -> bool:
-        return self._running and self._proc is not None and self._proc.poll() is None
+        # A pending authorization must also be cancellable by disconnect/shutdown.
+        session = self._session
+        return session is not None and not session.finished
 
     def pid(self) -> int | None:
         return self._pid
@@ -403,126 +449,274 @@ class PolkitHelperClient:
             returncode = 0
         return parse_helper_hello_output(stdout=stdout, stderr=stderr, returncode=returncode)
 
-    def _ensure_session(self) -> None:
-        if self._proc is not None and self._proc.poll() is None:
-            return
+    def _start_session(
+        self,
+        listener: HelperListener,
+        payload: dict[str, object],
+        required: frozenset[str],
+        credentials: object | None,
+    ) -> None:
         pkexec = self._which(self._pkexec_name)
         if pkexec is None:
             raise HelperError("POLKIT_UNAVAILABLE", "polkit (pkexec) is not available.")
         helper = self._helper_path
         if not helper or not self._path_exists(helper):
             raise HelperError("HELPER_NOT_AVAILABLE", "The privileged VPN helper is not installed.")
-        try:
-            proc = self._popen(
-                [pkexec, helper],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
-                shell=False,
-            )
-        except OSError as exc:
-            raise HelperError(
-                "HELPER_NOT_AVAILABLE",
-                "The privileged VPN helper could not be started.",
-            ) from exc
-        self._proc = proc
-        self._reader = threading.Thread(
-            target=self._read_stdout, name="vpn-helper-ipc", daemon=True
-        )
-        self._reader.start()
-        if proc.poll() is not None:
-            self._raise_spawn_failure(proc)
-        # The helper emits HELLO immediately. Version is confirmed from that event.
-
-    def _raise_spawn_failure(self, proc: subprocess.Popen[str]) -> None:
-        code = proc.returncode
-        stderr = ""
-        if proc.stderr is not None:
-            try:
-                stderr = proc.stderr.read() or ""
-            except Exception:
-                stderr = ""
-        lowered = stderr.lower()
-        if code in {126, 127} or "not authorized" in lowered or "authorization" in lowered:
-            raise HelperError("PRIVILEGE_DENIED", _DENIED)
-        if "traceback" in lowered:
-            raise HelperError("HELPER_STARTUP_FAILED", _STARTUP_FAILED)
-        raise HelperError("HELPER_NOT_AVAILABLE", "The privileged VPN helper could not be started.")
-
-    def _send(self, payload: dict[object, object]) -> None:
-        proc = self._proc
-        if proc is None or proc.stdin is None:
-            raise HelperError("HELPER_NOT_AVAILABLE", "The privileged VPN helper is not running.")
-        if proc.poll() is not None:
-            self._raise_spawn_failure(proc)
         with self._lock:
-            proc.stdin.write(json.dumps(payload) + "\n")
-            proc.stdin.flush()
+            if self.is_running():
+                raise HelperError("ALREADY_CONNECTED", "The privileged VPN helper is busy.")
+            try:
+                proc = self._popen(
+                    [pkexec, helper],
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    bufsize=1,
+                    shell=False,
+                )
+            except OSError as exc:
+                raise HelperError("HELPER_NOT_AVAILABLE", _STARTUP_FAILED) from exc
+            if proc.poll() is not None:
+                stderr = proc.stderr.read(4096) if proc.stderr is not None else ""
+                _close_pipes(proc)
+                raise _startup_error(proc.returncode, stderr)
+            session = _HelperSession(proc, listener, payload, required, credentials)
+            self._session = session
+            session.timeout = threading.Timer(
+                self._authorization_timeout, self._authorization_expired, args=(session,)
+            )
+            session.timeout.daemon = True
+            session.timeout.start()
+        threading.Thread(
+            target=self._drain_stderr, args=(session,), name="vpn-helper-stderr", daemon=True
+        ).start()
+        threading.Thread(
+            target=self._read_stdout, args=(session,), name="vpn-helper-ipc", daemon=True
+        ).start()
 
-    def _read_stdout(self) -> None:
-        proc = self._proc
-        if proc is None or proc.stdout is None:
-            return
+    def _authorization_expired(self, session: _HelperSession) -> None:
+        self._finish(
+            session,
+            HelperEvent(
+                kind=HelperEventKind.ERROR,
+                code="PRIVILEGE_DENIED",
+                message="VPN helper authorization timed out. Check your desktop polkit agent.",
+            ),
+            abort=True,
+            only_pending=True,
+        )
+
+    def _write(self, session: _HelperSession, payload: dict[str, object]) -> None:
+        if session.proc.stdin is None or session.proc.poll() is not None:
+            raise BrokenPipeError("Helper is not running.")
+        session.proc.stdin.write(json.dumps(payload) + "\n")
+        session.proc.stdin.flush()
+
+    @staticmethod
+    def _close_input(session: _HelperSession) -> None:
         try:
-            for raw in proc.stdout:
-                line = raw.strip()
-                if not line:
-                    continue
-                try:
-                    payload = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(payload, dict):
-                    continue
-                try:
-                    event = event_from_payload(payload)
-                except HelperError:
-                    continue
-                self._apply_event(event)
-                listener = self._listener
-                if listener is not None:
-                    listener(event)
-        finally:
-            if proc.poll() is not None and proc.returncode not in {None, 0}:
-                try:
-                    self._raise_spawn_failure(proc)
-                except HelperError as exc:
-                    listener = self._listener
-                    if listener is not None:
-                        listener(
-                            HelperEvent(
-                                kind=HelperEventKind.ERROR,
-                                code=exc.code,
-                                message=exc.message,
-                            )
-                        )
+            if session.proc.stdin is not None:
+                session.proc.stdin.close()
+        except (OSError, ValueError):
+            pass
 
-    def _apply_event(self, event: HelperEvent) -> None:
-        if event.kind is HelperEventKind.HELLO:
-            version = event.helper_version
-            if not is_valid_helper_version(version):
+    def _drain_stderr(self, session: _HelperSession) -> None:
+        # Drain continuously to prevent pipe deadlock. Retain only bounded pre-auth
+        # output; helper stderr after credentials are sent is never exported.
+        try:
+            if session.proc.stderr is not None:
+                while chunk := session.proc.stderr.read(1024):
+                    with self._lock:
+                        if not session.authorized:
+                            session.stderr = (session.stderr + chunk)[:4096]
+        except (OSError, ValueError):
+            pass
+        finally:
+            try:
+                if session.proc.stderr is not None:
+                    session.proc.stderr.close()
+            except (OSError, ValueError):
+                pass
+            finally:
+                session.stderr_done.set()
+
+    def _accept_hello(self, session: _HelperSession, event: HelperEvent) -> None:
+        if event.kind is not HelperEventKind.HELLO or event.message == "unprivileged":
+            raise HelperError("HELPER_STARTUP_FAILED", "No privileged helper hello was received.")
+        if (
+            not is_valid_helper_version(event.helper_version)
+            or event.helper_version != self._expected_version
+            or event.protocol_version != self._expected_protocol
+        ):
+            raise HelperError("HELPER_VERSION_MISMATCH", _VERSION_MISMATCH)
+        if not helper_has_capabilities(event.capabilities, session.required):
+            raise HelperError("HELPER_CAPABILITY_MISMATCH", _CAPABILITY_MISMATCH)
+        with self._lock:
+            if session.finished or session.stopping or self._session is not session:
                 return
-            self._hello_version = version
-            if version != self._expected_version:
-                listener = self._listener
-                if listener is not None:
-                    listener(
-                        HelperEvent(
-                            kind=HelperEventKind.ERROR,
-                            code="HELPER_VERSION_MISMATCH",
-                            message="Privileged helper version does not match the GUI.",
-                        )
+            session.authorized = True
+            if session.timeout is not None:
+                session.timeout.cancel()
+            try:
+                self._write(session, session.payload)
+                if session.credentials is not None:
+                    credentials = session.credentials
+                    self._write(
+                        session,
+                        {
+                            "operation": "credentials",
+                            "psk": getattr(credentials, "psk", ""),
+                            "username": getattr(credentials, "username", ""),
+                            "password": getattr(credentials, "password", ""),
+                        },
                     )
-        if event.kind is HelperEventKind.STARTED:
-            self._running = True
-            self._pid = event.pid
-            self._argv = event.argv
-        if event.kind is HelperEventKind.EXIT:
+            except (OSError, ValueError) as exc:
+                raise HelperError("HELPER_STARTUP_FAILED", _STARTUP_FAILED) from exc
+            finally:
+                _wipe_credentials(session.credentials)
+                session.credentials = None
+        if not session.finished and not session.stopping:
+            session.listener(event)
+
+    def _read_stdout(self, session: _HelperSession) -> None:
+        proc = session.proc
+        try:
+            if proc.stdout is not None:
+                for raw in proc.stdout:
+                    if session.finished:
+                        break
+                    try:
+                        payload = json.loads(raw)
+                        if not isinstance(payload, dict):
+                            continue
+                        event = event_from_payload(payload)
+                    except (ValueError, HelperError):
+                        continue
+                    if not session.authorized:
+                        self._accept_hello(session, event)
+                        continue
+                    if event.kind is HelperEventKind.HELLO:
+                        continue
+                    if event.kind is HelperEventKind.EXIT:
+                        self._finish(session, event)
+                        break
+                    with self._lock:
+                        if session.finished or self._session is not session:
+                            break
+                        if event.kind is HelperEventKind.STARTED:
+                            self._running = True
+                            self._pid = event.pid
+                            self._argv = event.argv
+                    session.listener(event)
+            if session.finished:
+                return
+            # EOF can precede waitpid by a short interval; do not lose the status.
+            try:
+                code = proc.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                code = proc.poll()
+            session.stderr_done.wait(timeout=1)
+            if session.stopping:
+                self._finish(session, HelperEvent(kind=HelperEventKind.EXIT, exit_code=0))
+            elif not session.authorized:
+                error = _startup_error(code, session.stderr)
+                self._finish(
+                    session,
+                    HelperEvent(kind=HelperEventKind.ERROR, code=error.code, message=error.message),
+                    abort=True,
+                )
+            else:
+                # Once hello succeeded, 126/127 belongs to the helper, not pkexec.
+                self._finish(
+                    session, HelperEvent(kind=HelperEventKind.EXIT, exit_code=code or 1), abort=True
+                )
+        except HelperError as exc:
+            self._finish(
+                session,
+                HelperEvent(kind=HelperEventKind.ERROR, code=exc.code, message=exc.message),
+                abort=True,
+            )
+        except (OSError, ValueError):
+            self._finish(
+                session,
+                HelperEvent(
+                    kind=HelperEventKind.ERROR,
+                    code="HELPER_STARTUP_FAILED",
+                    message=_STARTUP_FAILED,
+                ),
+                abort=True,
+            )
+        finally:
+            self._close_input(session)
+            try:
+                proc.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if proc.stdout is not None:
+                proc.stdout.close()
+
+    def _finish(
+        self,
+        session: _HelperSession,
+        event: HelperEvent,
+        *,
+        abort: bool = False,
+        only_pending: bool = False,
+    ) -> None:
+        with self._lock:
+            if session.finished or (only_pending and (session.authorized or session.stopping)):
+                return
+            session.finished = True
+            session.done.set()
+            session.stopping = True
+            if session.timeout is not None:
+                session.timeout.cancel()
+            _wipe_credentials(session.credentials)
+            session.credentials = None
+            self._close_input(session)
+            if abort and not session.authorized:
+                try:
+                    session.proc.terminate()
+                except OSError:
+                    pass  # pkexec may already have exec'd the root helper; EOF is sufficient.
+            if self._session is not session:
+                return
             self._running = False
             self._pid = None
             self._argv = ()
+        session.listener(event)
+
+
+def _wipe_credentials(credentials: object | None) -> None:
+    wipe = getattr(credentials, "wipe", None)
+    if callable(wipe):
+        wipe()
+
+
+def _close_pipes(proc: subprocess.Popen[str]) -> None:
+    for stream in (proc.stdin, proc.stdout, proc.stderr):
+        try:
+            if stream is not None:
+                stream.close()
+        except (OSError, ValueError):
+            pass
+
+
+def _startup_error(code: int | None, stderr: str) -> HelperError:
+    detail = _safe_startup_detail(stderr.strip())
+    suffix = f" (pkexec/helper exit code: {code if code is not None else 'unknown'})."
+    if detail:
+        suffix += f" {detail}"
+    if code == 126:
+        return HelperError("PRIVILEGE_DENIED", "VPN authorization was cancelled." + suffix)
+    denied = any(
+        marker in stderr.lower()
+        for marker in ("not authorized", "authorization", "authentication", "permission denied")
+    )
+    if code == 127 and denied and "traceback" not in stderr.lower():
+        return HelperError("PRIVILEGE_DENIED", _DENIED + suffix)
+    return HelperError("HELPER_STARTUP_FAILED", _STARTUP_FAILED + suffix)
 
 
 def _ensure_ipsec_capabilities(probe: HelperProbe, request: ConnectRequest) -> None:
@@ -534,10 +728,7 @@ def _ensure_ipsec_capabilities(probe: HelperProbe, request: ConnectRequest) -> N
 def _safe_startup_detail(text: str) -> str | None:
     if not text:
         return None
-    redacted = redact_log_line(text)
-    if len(redacted) > _DETAIL_LIMIT:
-        redacted = redacted[:_DETAIL_LIMIT].rstrip() + "…"
-    return redacted
+    return sanitize_diagnostic_text(text, limit=_DETAIL_LIMIT)
 
 
 def _run_version(argv: list[str]) -> subprocess.CompletedProcess[str]:

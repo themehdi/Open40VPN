@@ -129,9 +129,6 @@ _POLKIT_MISSING_MESSAGE = (
     "polkit (pkexec) is not available. Privileged VPN operations require polkit. "
     "The GUI will not use sudo."
 )
-_PRIVILEGE_DENIED_MESSAGE = (
-    "Authorization for privileged VPN access was denied. The tunnel was not started."
-)
 _HELPER_VERSION_MESSAGE = (
     "The privileged helper version does not match this application. From a Git "
     "checkout run: sudo ./scripts/install-dev-helper.sh"
@@ -139,10 +136,6 @@ _HELPER_VERSION_MESSAGE = (
 _HELPER_CAPABILITY_MESSAGE = (
     "The installed privileged helper does not support this connection. "
     "From this checkout run: sudo ./scripts/install-dev-helper.sh"
-)
-_HELPER_STARTUP_MESSAGE = (
-    "The privileged VPN helper failed to start. See Logs or Diagnostics for "
-    "details. The GUI will not fall back to sudo."
 )
 _CERT_UNTRUSTED_MESSAGE = (
     "The FortiGate gateway certificate could not be validated automatically. "
@@ -523,6 +516,12 @@ class VpnBackend:
                 VpnErrorCode.HELPER_VERSION_MISMATCH, _HELPER_VERSION_MESSAGE
             )
             return False
+        if probe.status == "startup_failed":
+            detail = f" {probe.startup_detail}" if probe.startup_detail else ""
+            message = "The privileged VPN helper failed to start." + detail
+            self._app_log(message, severity=LogLevel.ERROR)
+            self._fail_without_process(VpnErrorCode.HELPER_STARTUP_FAILED, message)
+            return False
         if required_capabilities and not helper_has_capabilities(
             probe.capabilities, required_capabilities
         ):
@@ -766,12 +765,13 @@ class VpnBackend:
             snapshot = self._snapshot_locked()
         self._notify(VpnEvent("state", snapshot))
         self._app_log(_IPSEC_SAML_COMPLETE_MESSAGE)
-        self._app_log("Starting private IKEv2 runtime.")
+        self._app_log("Requesting private IKEv2 runtime.")
         self._log.append(
             "vpn",
             f"Starting privileged IPsec for {profile.name} ({profile.gateway}:{profile.port}).",
             severity=LogLevel.DEBUG,
         )
+        self._app_log("Waiting for local VPN authorization.")
         try:
             self._helper.connect(request, self._on_helper_event, credentials=credentials)
         except HelperError as exc:
@@ -780,8 +780,6 @@ class VpnBackend:
             self._log.append("vpn", exc.message, severity=LogLevel.ERROR)
             self._fail_and_clear(code, message)
             return
-        self._app_log("Privileged helper authorized.")
-        self._app_log("IKEv2 authentication in progress.")
 
     def disconnect(
         self,
@@ -1213,6 +1211,7 @@ class VpnBackend:
                 f"({profile.gateway}:{profile.port}) mode={mode}.",
                 severity=LogLevel.DEBUG,
             )
+        self._app_log("Waiting for local VPN authorization.")
         try:
             self._helper.connect(request, self._on_helper_event, credentials=credentials)
         except HelperError as exc:
@@ -1220,14 +1219,19 @@ class VpnBackend:
             self._log.append("vpn", exc.message, severity=LogLevel.ERROR)
             self._fail_and_clear(code, message)
             return
-        self._app_log("Privileged helper authorized.")
-        with self._lock:
-            if not profile.use_sso and self._state is ConnectionState.STARTING:
-                self._transition(ConnectionState.CONNECTING)
-            snapshot = self._snapshot_locked()
-        self._notify(VpnEvent("state", snapshot))
 
     def _on_helper_event(self, event: HelperEvent) -> None:
+        if event.kind is HelperEventKind.HELLO:
+            # The client emits HELLO only after validating the live privileged session.
+            with self._lock:
+                if self._state not in {ConnectionState.STARTING, ConnectionState.CONNECTING}:
+                    return
+                self._app_log("Privileged helper authorized.")
+                if not self._use_sso and self._state is ConnectionState.STARTING:
+                    self._transition(ConnectionState.CONNECTING)
+                snapshot = self._snapshot_locked()
+            self._notify(VpnEvent("state", snapshot))
+            return
         if event.kind is HelperEventKind.STATUS:
             self._accept_traffic(event)
             return
@@ -1428,6 +1432,13 @@ class VpnBackend:
         if mapped is None:
             mapped = VpnErrorCode.VPN_PROCESS_FAILED
         message = event.message or _EXIT_MESSAGE
+        if mapped in {
+            VpnErrorCode.PRIVILEGE_DENIED,
+            VpnErrorCode.HELPER_STARTUP_FAILED,
+            VpnErrorCode.HELPER_VERSION_MISMATCH,
+            VpnErrorCode.HELPER_CAPABILITY_MISMATCH,
+        }:
+            self._app_log(message, severity=LogLevel.ERROR)
         if mapped is VpnErrorCode.INVALID_AUTH_URL:
             self._fail_saml_session(mapped, _INVALID_URL_MESSAGE)
             return
@@ -2083,8 +2094,8 @@ def _helper_error_to_vpn(exc: HelperError) -> tuple[VpnErrorCode, str]:
         VpnErrorCode.POLKIT_UNAVAILABLE: _POLKIT_MISSING_MESSAGE,
         VpnErrorCode.HELPER_VERSION_MISMATCH: _HELPER_VERSION_MESSAGE,
         VpnErrorCode.HELPER_CAPABILITY_MISMATCH: _HELPER_CAPABILITY_MESSAGE,
-        VpnErrorCode.HELPER_STARTUP_FAILED: _HELPER_STARTUP_MESSAGE,
-        VpnErrorCode.PRIVILEGE_DENIED: _PRIVILEGE_DENIED_MESSAGE,
+        VpnErrorCode.HELPER_STARTUP_FAILED: exc.message,
+        VpnErrorCode.PRIVILEGE_DENIED: exc.message,
         VpnErrorCode.OPENFORTIVPN_MISSING: _MISSING_MESSAGE,
         VpnErrorCode.FAILED_TO_START: _START_MESSAGE,
         VpnErrorCode.ALREADY_BUSY: _BUSY_MESSAGE,
