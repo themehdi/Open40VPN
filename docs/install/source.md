@@ -4,10 +4,10 @@
 
 The source installer handles build and runtime dependencies, distribution-specific prerequisites, and VPN/DNS preflight checks automatically.
 
-Use a regular desktop terminal with curl installed. Download the installer separately at the v2.7.4 source commit. Review the complete [installer at the release commit](https://github.com/themehdi/Open40VPN/blob/aa1b985f74cc8177c5087c35b9645f3ada4901b0/install.sh) and the [referenced source revision](https://github.com/themehdi/Open40VPN/tree/aa1b985f74cc8177c5087c35b9645f3ada4901b0) before running it. Without `--revision`, the installer builds the current `main` branch; the examples below pin the release commit.
+Use a regular desktop terminal with curl installed. Download the installer separately at the v2.7.5 source commit. Review the complete [installer at the release commit](https://github.com/themehdi/Open40VPN/blob/618c97443f09e365b22924a36da6418fb5b4dbf2/install.sh) and the [referenced source revision](https://github.com/themehdi/Open40VPN/tree/618c97443f09e365b22924a36da6418fb5b4dbf2) before running it. Without `--revision`, the installer builds the current `main` branch; the examples below pin the release commit.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/aa1b985f74cc8177c5087c35b9645f3ada4901b0/install.sh -o open40vpn-install.sh
+curl -fsSL https://raw.githubusercontent.com/themehdi/Open40VPN/618c97443f09e365b22924a36da6418fb5b4dbf2/install.sh -o open40vpn-install.sh
 ```
 
 The source installer automatically detects the distribution, selects native Python and matching strongSwan sources, uses APT, DNF or Portage, builds and inspects a host-specific package, and installs the GUI, helper, and launcher. No manual compilation or virtual environment is required. Run as an ordinary desktop user; the installer requests administrator authorization as needed. Do not reuse a package across distributions.
@@ -17,13 +17,13 @@ The source installer automatically detects the distribution, selects native Pyth
 After reviewing the script and source, prefer interactive prompts for DNS and system VPN-service changes:
 
 ```bash
-bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0
+bash open40vpn-install.sh --revision 618c97443f09e365b22924a36da6418fb5b4dbf2
 ```
 
 For unattended approval of the two specific DNS/service changes, only if you have reviewed their effects, use:
 
 ```bash
-bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0 --enable-resolved --disable-idle-strongswan
+bash open40vpn-install.sh --revision 618c97443f09e365b22924a36da6418fb5b4dbf2 --enable-resolved --disable-idle-strongswan
 ```
 
 Ubuntu 24.04, Ubuntu 26.04 and Debian 13 are desktop-tested targets. Only Gentoo requires `--experimental`.
@@ -48,7 +48,7 @@ This mode checks the ports without installing packages or changing DNS. It only 
 On Fedora 44 the source installer installs build/runtime dependencies through DNF and compiles the compatibility plugin against the exact installed strongSwan source RPM. No DNS configuration or system VPN service is modified; if existing IKE listeners are detected, installation stops. Fedora requires no experimental flag, and the Debian-specific DNS/service flags are ignored. The Fedora command is:
 
 ```bash
-bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0
+bash open40vpn-install.sh --revision 618c97443f09e365b22924a36da6418fb5b4dbf2
 ```
 
 ## Rocky Linux 9/10
@@ -56,7 +56,7 @@ bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0
 CRB and EPEL are required. Explicitly authorize enabling these repositories:
 
 ```bash
-bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0 --enable-rocky-repos
+bash open40vpn-install.sh --revision 618c97443f09e365b22924a36da6418fb5b4dbf2 --enable-rocky-repos
 ```
 
 ## Gentoo (experimental)
@@ -64,7 +64,7 @@ bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0 --
 Use an amd64 glibc systemd desktop profile with an up-to-date official Portage tree and sudo. Portage will show its dependency plans for confirmation. The flag authorizes creating a dedicated USE settings file; no existing strongSwan USE settings are changed automatically.
 
 ```bash
-bash open40vpn-install.sh --revision aa1b985f74cc8177c5087c35b9645f3ada4901b0 --experimental --enable-gentoo-use
+bash open40vpn-install.sh --revision 618c97443f09e365b22924a36da6418fb5b4dbf2 --experimental --enable-gentoo-use
 ```
 
 Optional embedded SAML requires `--gentoo-webengine` on a first installation; external browser is the default. See [Gentoo notes](../../packaging/gentoo/README.md) for constraints, upgrades and optional GNOME tray setup.
@@ -72,7 +72,7 @@ Optional embedded SAML requires `--gentoo-webengine` on a first installation; ex
 Existing Open40VPN profiles are retained during upgrades. Launch `open40vpn` or use the desktop menu. For interactive consent, omit `--enable-resolved` and `--disable-idle-strongswan`.
 
 To skip compilation with an existing trusted Ubuntu 24.04 package, use
-`bash open40vpn-install.sh --deb /path/to/open40vpn_2.7.4-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 only; for Debian 13 and Ubuntu 26.04 follow their direct DEB guides).
+`bash open40vpn-install.sh --deb /path/to/open40vpn_2.7.5-1_ubuntu-24.04_amd64.deb` (Ubuntu 24.04 only; for Debian 13 and Ubuntu 26.04 follow their direct DEB guides).
 The DEB and RPM packaged builds include Qt WebEngine for optional embedded SAML. Gentoo uses an optional Portage USE flag. The system browser remains the default. For an unbundled development environment, install the full PySide6 package with `python -m pip install -e '.[embedded]'`.
 
 For a manually reviewed build, see [manual build](build-from-source.md). For package downloads and checksums, see [installation](README.md).

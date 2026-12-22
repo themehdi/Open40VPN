@@ -1,7 +1,6 @@
-# Funkcje rozwojowe Open40VPN v2.7.5
+# Funkcje Open40VPN v2.7.5
 
-Opis dotyczy gałęzi rozwojowej, a nie opublikowanego pakietu. Stabilnym
-wydaniem pozostaje v2.7.4 do zakończenia procesu wydania v2.7.5.
+Funkcje są dostępne w stabilnym wydaniu [Open40VPN v2.7.5](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5).
 
 - **Diagnostics:** wybierz aktywny profil i uruchom diagnostykę. Inspektor
   tras pokazuje IPv4/IPv6 dla potencjalnego interfejsu SSL VPN lub tablicy

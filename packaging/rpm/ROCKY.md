@@ -4,7 +4,7 @@ The Rocky RPM path is separate from published Fedora assets. Builds use
 Python 3.12, a private Qt environment, bundled openfortivpn and the exact
 installed EPEL strongSwan ABI. The source RPM signature must be trusted,
 and the plugin is built using the distro-patched source.
-v2.7.4 includes matching release RPMs for Rocky Linux 9 and 10. Rocky 9 is desktop-verified; Rocky 10 is CI-verified.
+v2.7.5 includes matching release RPMs for Rocky Linux 9 and 10. Rocky 9 is desktop-verified; Rocky 10 is CI-verified.
 
 ## Build on a test VM
 
@@ -19,10 +19,10 @@ As an ordinary user with sudo access, from a checkout of the release source:
     bash scripts/build-rpm.sh
 
 CI tests Rocky 9 and 10 separately. See the [Rocky Linux installation guide](../../docs/install/rocky.md) for the package download, checksum verification and review steps. Download the RPM and its checksum for
-your exact major release from the v2.7.4 release assets. Verify the checksum,
+your exact major release from the v2.7.5 release assets. Verify the checksum,
 then disconnect and fully exit Open40VPN before running:
 
-    bash install.sh --enable-rocky-repos --rpm /path/to/open40vpn-2.7.4-1.el9.x86_64.rpm
+    bash install.sh --enable-rocky-repos --rpm /path/to/open40vpn-2.7.5-1.el9.x86_64.rpm
 
 The corresponding Rocky 10 filename uses .el10. The installer will not
 stop system VPN daemons or modify resolver configuration. It refuses

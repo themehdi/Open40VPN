@@ -1,6 +1,6 @@
 # Release verification and trust
 
-Prefer a matching release package to running a downloaded installer script. Open40VPN v2.7.4 publishes DEB/RPM assets and matching per-file SHA-256 checksum files on [GitHub Releases](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.4). The SHA-256 files are **not independently signed**; no Open40VPN GPG or Sigstore verification procedure is currently published for this release.
+Prefer a matching release package to running a downloaded installer script. Open40VPN v2.7.5 publishes DEB/RPM assets and matching per-file SHA-256 checksum files on [GitHub Releases](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5). The SHA-256 files are **not independently signed**; no Open40VPN GPG or Sigstore verification procedure is currently published for this release.
 
 1. Check that the repository owner is `themehdi` and the repository is `Open40VPN`.
 2. Open the desired [release](https://github.com/themehdi/Open40VPN/releases) and confirm the exact distro, architecture and version.

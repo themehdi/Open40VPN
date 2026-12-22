@@ -10,8 +10,8 @@ in v2.7.6: an active local desktop user can start the helper without an
 administrator password; remote and inactive sessions require explicit administrator
 authentication through polkit (no cached authorization). The helper still runs as
 root and performs privileged networking. Package
-install and upgrade still require administrator privileges. The upcoming
-**2.7.6** source uses helper **0.9.1** (`protocol_version` remains 1) including
+install and upgrade still require administrator privileges. Open40VPN
+**2.7.6** uses helper **0.9.1** (`protocol_version` remains 1) including
 IKEv2 SAML/SSO, opt-in SSL Split DNS (`ssl_resolved_dns`), and the
 application-owned FortiClient Vendor ID plugin used only by the private
 IKEv2 SSO charon. The inherited VPN backend and new features require integration validation. `sudo ./scripts/install-dev-helper.sh`
@@ -25,7 +25,7 @@ From a clean checkout:
 ./scripts/build-deb.sh
 ```
 
-The script writes `dist/open40vpn_2.7.4-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
+The script writes `dist/open40vpn_2.7.5-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
 its path and SHA-256. It does not install the package, publish anything, or
 modify user configuration. Tag workflow `.github/workflows/release.yml` runs
 this same script. Do not duplicate packaging logic in YAML.
@@ -47,7 +47,7 @@ install and is not a user venv. A clean `.deb` install does not require
 ## Install
 
 ```bash
-sudo apt-get --no-remove install ./dist/open40vpn_2.7.4-1_amd64.deb
+sudo apt-get --no-remove install ./dist/open40vpn_2.7.5-1_amd64.deb
 ```
 
 An independent signed APT repository has not been established. Direct `.deb`

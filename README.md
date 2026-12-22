@@ -6,7 +6,7 @@ Open40VPN is a native desktop VPN client for compatible enterprise gateways, inc
 
 > **Project origin:** Based on [FortiGate VPN Linux GUI](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) by TimeWizard007, independently maintained since December 15, 2026 under GPL-3.0-or-later. Open40VPN is not affiliated with or endorsed by Fortinet. See [NOTICE](NOTICE).
 
-**Release: v2.7.4** · [Download packages](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.4) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/themehdi/Open40VPN/issues)
+**Release: v2.7.5** · [Download packages](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/themehdi/Open40VPN/issues)
 
 <p align="center">
   <img src="docs/screenshots/connection.webp" alt="Open40VPN v2.7.1 Connection page showing an example IPsec IKEv2 SAML/SSO profile" width="820" />
@@ -17,16 +17,17 @@ Open40VPN is a native desktop VPN client for compatible enterprise gateways, inc
 - SSL VPN and IPsec IKEv1/IKEv2, including SAML/SSO and MFA.
 - Split tunneling, split DNS and configurable IPsec transport settings.
 - VPN profiles, experimental XML import, encrypted backups and optional secure credential storage.
-- Experimental connection automation, system tray, diagnostics and in-app updates for supported packages.
+- System tray, connection history, profile groups and favorites, network diagnostics and a live bandwidth graph.
+- Experimental connection automation and in-app updates for supported packages.
 
 ## Installation
 
-**Recommended:** Download the matching DEB or RPM and its SHA-256 checksum from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.4). Read the [installation guide](docs/install/README.md) first, especially if you already run a system VPN.
+**Recommended:** Download the matching DEB or RPM and its SHA-256 checksum from the [release page](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5). Read the [installation guide](docs/install/README.md) first, especially if you already run a system VPN.
 
 After downloading both files to the same directory, for example on **Ubuntu 24.04 LTS (amd64)**:
 
 ```bash
-sha256sum -c open40vpn_2.7.4-1_ubuntu-24.04_amd64.deb.sha256 && sudo apt-get --no-remove install ./open40vpn_2.7.4-1_ubuntu-24.04_amd64.deb
+sha256sum -c open40vpn_2.7.5-1_ubuntu-24.04_amd64.deb.sha256 && sudo apt-get --no-remove install ./open40vpn_2.7.5-1_ubuntu-24.04_amd64.deb
 ```
 
 Release checksums are published but are not independently signed. Confirm the checksum before installation; see [release verification](docs/install/verification.md). Do not run the GUI as root.
