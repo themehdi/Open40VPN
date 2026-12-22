@@ -16,6 +16,7 @@ Install the prebuilt package for your exact distribution where available. Downlo
 - Review any existing VPN or DNS services. Do not stop an active or unrelated VPN daemon, replace an existing system VPN configuration or remove shared strongSwan dependencies. For manual DEB installation, review the [network prerequisites](build-from-source.md#2-install-shared-build-and-runtime-prerequisites) and [DNS and IKE checks](build-from-source.md#4-inspect-and-install-the-locally-built-package).
 - The private IPsec daemon needs UDP 500/4500 free. Before using IPsec, check for listeners and existing tunnels: `sudo ss -lunp '( sport = :500 or sport = :4500 )'` and `sudo ipsec statusall`. A working systemd-resolved service is required for VPN DNS management. Check the host's resolver setup before enabling or modifying it.
 - Export profiles and encrypted backups if migrating from another VPN client; Open40VPN uses its own configuration and keyring namespace.
+- On Ubuntu/Debian, v2.7.6 and newer provide a [standalone IKE-conflict check](source.md#recover-from-an-ike-port-conflict-v276-and-newer) that does not require a package rebuild.
 - Run the app as your regular desktop user, not root.
 
 Use the [source installer](source.md) when no matching package is available or a native strongSwan ABI mismatch requires a local build. It performs extra platform, DNS and VPN-service preflight checks. Developers can also [build manually](build-from-source.md).

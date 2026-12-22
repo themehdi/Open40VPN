@@ -7,6 +7,7 @@ export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 unset VIRTUAL_ENV PYTHONPATH PYTHONHOME
 REPO=https://github.com/themehdi/Open40VPN.git
 ALLOW_DISABLE=0
+CHECK_IKE_ONLY=0
 DEB=""
 RPM=""
 EXPERIMENTAL=0
@@ -22,6 +23,7 @@ usage() {
 Usage: bash open40vpn-install.sh [--source | --deb PATH | --rpm PATH] [--experimental]
        [--disable-idle-strongswan] [--enable-resolved] [--enable-rocky-repos]
        [--enable-gentoo-use] [--gentoo-webengine] [--yes]
+       [--check-ike]
 Build locally on Ubuntu 24.04, Debian 13, Fedora 44 and Rocky Linux 9/10 x86_64.
 Ubuntu 26.04 LTS is supported; Gentoo amd64 glibc/systemd is experimental.
 --source                    Build for the detected distribution (default).
@@ -34,11 +36,100 @@ Ubuntu 26.04 LTS is supported; Gentoo amd64 glibc/systemd is experimental.
 --gentoo-webengine          Also enable optional embedded SAML browser on Gentoo.
 --yes                       Accept Gentoo Portage install plans without interactive confirmation.
 --enable-resolved           Consent to installing systemd-resolved if missing.
---disable-idle-strongswan   Consent to disable an empty, idle system daemon.
+--disable-idle-strongswan   Consent to disable a verified empty, idle system daemon.
+--check-ike                 Check/resolve UDP 500/4500 conflicts on Debian/Ubuntu without rebuilding or installing.
 These DNS/service flags apply only to Debian-based targets. Fedora/Rocky/Gentoo leave system services unchanged.
 Source builds use the user's cache filesystem; set OPEN40VPN_BUILD_DIR to an alternate absolute directory with sufficient space.
 EOF
 }
+# BEGIN IKE SERVICE CHECK
+ike_listeners() { sudo ss -Hlunp '( sport = :500 or sport = :4500 )'; }
+
+idle_system_starter() {
+  local sockets="$1" line pids pid status vici
+  [[ -n $sockets ]] || return 1
+  systemctl is-active --quiet strongswan-starter.service || return 1
+  # Every observed socket must have an identified owner in this service.
+  while IFS= read -r line; do
+    pids="$(grep -oE 'pid=[0-9]+' <<<"$line" | cut -d= -f2 || true)"
+    [[ -n $pids ]] || return 1
+    for pid in $pids; do
+      sudo grep -qE '/strongswan-starter\.service(/|$)' "/proc/$pid/cgroup" || return 1
+    done
+  done <<<"$sockets"
+  status="$(sudo env LC_ALL=C ipsec statusall 2>&1)" || return 1
+  grep -Eq '^Security Associations \(0 up, 0 connecting\):' <<<"$status" || return 1
+  awk '/^Connections:/{seen=1; next} /^Security Associations/{end=1; exit} seen && NF{bad=1} END{exit !(seen && end && !bad)}' <<<"$status" || return 1
+  # Also inspect VICI-managed connections/SAs, which may not appear in stroke
+  # status. If either query cannot establish an empty daemon, leave it alone.
+  vici="$(sudo env LC_ALL=C swanctl --list-conns 2>&1)" || return 1
+  [[ -z $vici ]] || return 1
+  vici="$(sudo env LC_ALL=C swanctl --list-sas 2>&1)" || return 1
+  [[ -z $vici ]] || return 1
+}
+
+check_ike_ports() {
+  local ports answer
+  if ! ports="$(ike_listeners)"; then
+    echo "Unable to verify UDP 500/4500 availability. No VPN service was changed." >&2
+    return 1
+  fi
+  if [[ -z $ports ]]; then
+    echo "IKE UDP 500/4500 are available."
+    return 0
+  fi
+
+  printf 'IKE UDP 500/4500 are occupied:\n%s\n' "$ports"
+  if idle_system_starter "$ports"; then
+    echo "The system strongSwan starter is running with no loaded connections or active/connecting tunnels."
+    echo "Open40VPN uses its own private IPsec daemon and cannot share these ports."
+    echo "Recommended if you only use Open40VPN: disable the unused system service now and at boot."
+    if ((!ALLOW_DISABLE)) && [[ -t 0 ]]; then
+      echo "Type y to release the ports. Enter or N keeps the service running and IPsec blocked."
+      read -r -p "Disable the idle strongSwan starter service? [y/N] " answer || answer=""
+      case "$answer" in y|Y|yes|YES|Yes) ALLOW_DISABLE=1 ;; esac
+    fi
+    if ((ALLOW_DISABLE)); then
+      # Recheck socket ownership AND VPN state after the prompt, immediately
+      # before stopping the service. Never assume the original state persists.
+      if ports="$(ike_listeners)" && idle_system_starter "$ports"; then
+        if sudo systemctl disable --now strongswan-starter.service; then
+          echo "Idle strongSwan starter disabled. Open40VPN will use its private daemon."
+          echo "To restore it later, disconnect Open40VPN first, then run:"
+          echo "  sudo systemctl enable --now strongswan-starter.service"
+        else
+          echo "Could not disable the idle strongSwan starter; check its status." >&2
+        fi
+      else
+        echo "IKE ownership or VPN state changed; leaving all services running."
+      fi
+    else
+      echo "StrongSwan was left running (no consent to disable it)."
+    fi
+  else
+    echo "Existing VPN configuration, active tunnels, unknown listeners, or unverifiable service state detected."
+    echo "No VPN service will be stopped automatically."
+  fi
+
+  if ! ports="$(ike_listeners)"; then
+    echo "Unable to verify UDP 500/4500 after the service check." >&2
+    return 1
+  fi
+  if [[ -z $ports ]]; then
+    echo "IKE UDP 500/4500 are available."
+    return 0
+  fi
+  printf 'IPsec is not ready: UDP 500/4500 are still occupied:\n%s\n' "$ports" >&2
+  if ((!CHECK_IKE_ONLY)); then
+    echo "Open40VPN and its helper have been installed. No rebuild or reinstall is needed." >&2
+  fi
+  echo "Resolve the conflict with the service owner, then rerun this installer with --check-ike." >&2
+  echo "If it confirms an idle starter, answer y (or explicitly use --check-ike --disable-idle-strongswan)." >&2
+  echo "Do not stop a configured or active VPN service. SSL VPN is not blocked by this IKE-port conflict." >&2
+  return 2
+}
+# END IKE SERVICE CHECK
+
 while (($#)); do
   case "$1" in
     --source) DEB=""; RPM=""; shift ;;
@@ -52,6 +143,7 @@ while (($#)); do
     --deb) (($# >= 2)) || die "Missing package path"; DEB="$(realpath "$2")"; shift 2 ;;
     --rpm) (($# >= 2)) || die "Missing package path"; RPM="$(realpath "$2")"; shift 2 ;;
     --disable-idle-strongswan) ALLOW_DISABLE=1; shift ;;
+    --check-ike) CHECK_IKE_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown option: $1" ;;
   esac
@@ -104,6 +196,12 @@ if pgrep -f "python[^ ]* -m open40vpn|/usr/libexec/open40vpn/vpn-helper" >/dev/n
   die "Disconnect and close Open40VPN before installing."
 fi
 sudo -v
+if ((CHECK_IKE_ONLY)); then
+  [[ -z ${RPM_RELEASE:-} && $ID != gentoo ]] || die "--check-ike is supported on Debian/Ubuntu only."
+  [[ -z $DEB && -z $RPM && -z $REVISION ]] || die "--check-ike does not install or build packages."
+  check_ike_ports
+  exit 0
+fi
 # A bundled Qt build expands well beyond its downloaded wheel size. On
 # desktops /tmp may be quota-limited or a small tmpfs. Prefer persistent
 # user-owned storage, and keep pip's temporary files on that same filesystem.
@@ -112,9 +210,10 @@ WORK_BASE="${OPEN40VPN_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/open40vpn-buil
 mkdir -p -m 0700 -- "$WORK_BASE" || die "Cannot create build directory: $WORK_BASE"
 WORK="$(mktemp -d "$WORK_BASE/open40vpn-install.XXXXXXXX")" || die "Cannot allocate build workspace in $WORK_BASE. Check disk quota and free space."
 chmod 0755 "$WORK"
+INSTALL_COMPLETE=0
 cleanup() {
   rc=$?
-  if ((rc == 0)); then rm -rf -- "$WORK"; else
+  if ((rc == 0 || (rc == 2 && INSTALL_COMPLETE))); then rm -rf -- "$WORK"; else
     printf "Installation stopped. Build files retained at %s\n" "$WORK" >&2
   fi
 }
@@ -357,53 +456,10 @@ if [[ -f /etc/apparmor.d/usr.sbin.swanctl ]]; then
   sudo apparmor_parser -r /etc/apparmor.d/usr.sbin.swanctl
 fi
 /usr/libexec/open40vpn/vpn-helper --version
+INSTALL_COMPLETE=1
 echo "[4/5] Checking IKE port availability"
-listeners() { sudo ss -Hlunp '( sport = :500 or sport = :4500 )'; }
-ports="$(listeners)"
-if [[ -n $ports ]]; then
-  printf "%s\n" "$ports"
-  # Check every socket owner; never infer ownership just from the charon name.
-  system_only=1
-  while IFS= read -r line; do
-    pids="$(grep -oE 'pid=[0-9]+' <<<"$line" | cut -d= -f2 || true)"
-    if [[ -z $pids ]]; then system_only=0; break; fi
-    for pid in $pids; do
-      if ! sudo grep -qE '/strongswan-starter\.service(/|$)' "/proc/$pid/cgroup"; then
-        system_only=0; break
-      fi
-    done
-  done <<<"$ports"
-  if ((system_only)) && systemctl is-active --quiet strongswan-starter.service; then
-    status="$(sudo env LC_ALL=C ipsec statusall 2>&1)" || die "Cannot verify existing IPsec sessions."
-    if grep -Eq "^Security Associations \(0 up, 0 connecting\):" <<<"$status" &&
-       awk '/^Connections:/{seen=1; next} /^Security Associations/{end=1; exit} seen && NF{bad=1} END{exit !(seen && end && !bad)}' <<<"$status"; then
-      if ((!ALLOW_DISABLE)) && [[ -t 0 ]]; then
-        read -r -p "Disable the empty system strongSwan service, including at boot? [y/N] " answer || answer=""
-        case "$answer" in y|Y|yes|YES|Yes) ALLOW_DISABLE=1 ;; esac
-      fi
-      if ((ALLOW_DISABLE)); then
-        # Recheck status immediately before stopping the service.
-        status="$(sudo env LC_ALL=C ipsec statusall 2>&1)" || die "Cannot recheck existing IPsec sessions."
-        if grep -Eq "^Security Associations \(0 up, 0 connecting\):" <<<"$status" &&
-           awk '/^Connections:/{seen=1; next} /^Security Associations/{end=1; exit} seen && NF{bad=1} END{exit !(seen && end && !bad)}' <<<"$status"; then
-          sudo systemctl disable --now strongswan-starter.service
-          echo "Restore with: sudo systemctl enable --now strongswan-starter.service"
-        else
-          echo "System VPN status changed; leaving it running."
-        fi
-      fi
-    else
-      echo "Existing configured or active system VPNs detected; leaving them running."
-    fi
-  fi
-fi
-ports="$(listeners)"
-if [[ -n $ports ]]; then
-  printf "Installed, but IPsec is blocked by these listeners:\n%s\n" "$ports" >&2
-  echo "Resolve the conflict with the service owner. No other daemon will be stopped." >&2
-  exit 2
-fi
+check_ike_ports
 echo "[5/5] Installation complete"
 echo "Launch from the application menu or run: open40vpn"
-echo "Use a regular local desktop session. Do not run the GUI with sudo."
+echo "Run the GUI as your regular desktop user, not with sudo. Remote sessions may request administrator authorization."
 echo "Existing user VPN profiles and credentials are not removed."
