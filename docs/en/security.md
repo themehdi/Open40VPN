@@ -22,9 +22,11 @@ whole desktop app as root would enlarge the attack surface (UI, clipboard,
 file dialogs, plugins).
 
 polkit action: `com.open40vpn.manage-vpn`. Packaged defaults
-are `allow_any=no`, `allow_inactive=no`, and `allow_active=yes`. An **active
-local** desktop user can start the helper through `pkexec` without an
-administrator password. Inactive sessions and non-local callers are denied.
+in v2.7.6 are `allow_any=auth_admin`, `allow_inactive=auth_admin`, and
+`allow_active=yes`. An **active local** desktop user can start the helper
+through `pkexec` without an administrator password. Inactive sessions and
+non-local callers require explicit administrator authentication, without
+cached authorization. Only the Open40VPN action is affected.
 The helper still performs privileged networking (tunnels, routes, DNS); this
 is not an unprivileged VPN path. All active local users on the workstation
 receive this authorization. Package installation and upgrades still require

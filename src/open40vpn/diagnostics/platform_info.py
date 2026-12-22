@@ -176,5 +176,48 @@ def desktop_session_type() -> str:
     return "unknown"
 
 
+def authorization_session_summary(
+    *,
+    session_id: str | None = None,
+    read_command: Callable[[list[str]], str] | None = None,
+) -> str:
+    """Report logind's session classification without usernames, IDs or hostnames."""
+    value = os.environ.get("XDG_SESSION_ID", "") if session_id is None else session_id
+    target = value if re.fullmatch(r"[A-Za-z0-9]+", value) else "self"
+    reader = read_command or _local_read
+    output = reader(
+        [
+            "loginctl",
+            "show-session",
+            target,
+            "-p",
+            "Remote",
+            "-p",
+            "Active",
+            "-p",
+            "Service",
+            "-p",
+            "Seat",
+        ]
+    )
+    fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    remote = fields.get("Remote")
+    service = fields.get("Service", "").lower()
+    if service.startswith("xrdp"):
+        location = "Remote (XRDP)"
+    elif remote == "yes":
+        location = "Remote"
+    elif remote == "no" and fields.get("Seat"):
+        location = "Local"
+    elif remote == "no":
+        location = "No local seat"
+    else:
+        location = "Unknown"
+    active = fields.get("Active")
+    active = active if active in {"yes", "no"} else "unknown"
+    seat = ("assigned" if fields["Seat"] else "none") if "Seat" in fields else "unknown"
+    return f"{location}; active={active}; seat={seat}"
+
+
 def _read_text(path: str) -> str:
     return Path(path).read_text(encoding="utf-8")

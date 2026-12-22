@@ -30,6 +30,19 @@ Ubuntu 24.04, Ubuntu 26.04 and Debian 13 are desktop-tested targets. Only Gentoo
 
 On Ubuntu/Debian, the flags authorize installation of systemd-resolved where needed (which can change host DNS), and disabling an empty idle strongSwan starter service. Existing configured or active tunnels and unknown IKE listeners are not stopped. The installer refuses to replace an existing charon-systemd package and disallows APT removals; migrate existing system VPNs separately. It verifies DNS before building and attempts to restore the previous resolver configuration if the handoff fails. If you previously disabled the starter service and need to restore it, disconnect Open40VPN and restore the service with `sudo systemctl enable --now strongswan-starter.service`.
 
+### Recover from an IKE-port conflict (v2.7.6 and newer)
+
+If the installer verifies that the system strongSwan starter has no loaded VPN configurations or active/connecting tunnels, it explains the conflict and recommends disabling that unused service. Enter `y` only if you do not need the system daemon; Enter or `N` leaves it running. Open40VPN uses its own private IPsec daemon, so it cannot start IPsec while UDP 500/4500 are occupied. If the installer reports that the application is installed but IPsec is blocked (exit status 2), you do not need to build or install the package again.
+
+Disconnect and quit Open40VPN. Download and review the v2.7.6 (or newer) `install.sh` from its release source, then run:
+
+```bash
+bash open40vpn-install.sh --check-ike
+```
+
+This mode checks the ports without installing packages or changing DNS. It only offers to disable the starter if ownership and empty VPN state are verified, and rechecks those conditions after consent. Configured/active VPNs, unknown owners and inspection failures require manual review. The same mode works after a direct DEB installation. Use the source installer from the release of v2.7.6 or later; older scripts do not recognize this option.
+
+
 ## Fedora 44
 
 On Fedora 44 the source installer installs build/runtime dependencies through DNF and compiles the compatibility plugin against the exact installed strongSwan source RPM. No DNS configuration or system VPN service is modified; if existing IKE listeners are detected, installation stops. Fedora requires no experimental flag, and the Debian-specific DNS/service flags are ignored. The Fedora command is:

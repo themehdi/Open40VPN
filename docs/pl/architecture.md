@@ -13,9 +13,11 @@ Pomocnik uprzywilejowany     root przez polkit (pkexec)
 GUI nigdy nie może stać się pomocnikiem i nigdy nie może działać jako root.
 `pkexec` uruchamia tylko `/usr/libexec/open40vpn/vpn-helper`.
 Aplikacja pulpitu nie jest uruchamiana przez pkexec ani sudo. Spakowana akcja
-używa `allow_active=yes` oraz `allow_inactive=no` i `allow_any=no`, więc
-aktywny lokalny użytkownik pulpitu nie podaje hasła administratora przy
-Connect, Disconnect i Reconnect. Pomocnik nadal działa jako root.
+w wersji 2.7.6 używa `allow_active=yes` oraz `allow_inactive=auth_admin`
+i `allow_any=auth_admin`. Aktywny lokalny użytkownik pulpitu może uruchomić
+pomocnika bez hasła administratora; sesje nieaktywne i zdalne wymagają
+uwierzytelnienia administratora przy każdym uruchomieniu pomocnika.
+Pomocnik nadal działa jako root.
 
 Sprawdzenie aktualizacji działa w wątku Qt po jawnej akcji About albo po
 opcjonalnym, opóźnionym sprawdzeniu automatycznym (najwyżej raz na 24 godziny).

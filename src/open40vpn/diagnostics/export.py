@@ -21,6 +21,7 @@ from open40vpn import APP_NAME, __version__
 from open40vpn.diagnostics.model import DiagnosticRun
 from open40vpn.diagnostics.platform_info import (
     architecture,
+    authorization_session_summary,
     desktop_session_type,
     kernel_release,
     package_format,
@@ -89,6 +90,7 @@ def format_environment_section(
         f"Kernel: {kernel_release()}",
         f"Architecture: {architecture()}",
         f"Session: {desktop_session_type()}",
+        f"Authorization session: {authorization_session_summary()}",
         f"Desktop: {sanitize_diagnostic_text(os.environ.get('XDG_CURRENT_DESKTOP', '') or '—')}",
         f"Python: {python_runtime_summary()}",
         f"Qt: {components.qt}",

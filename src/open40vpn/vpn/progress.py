@@ -74,13 +74,18 @@ _FAILURE_GROUPS = (
         "Run Diagnostics and inspect the tunnel interface, routes and DNS settings.",
     ),
     (
+        {VpnErrorCode.PRIVILEGE_DENIED},
+        "Approve the desktop polkit administrator prompt. In XRDP/VNC, ensure a "
+        "polkit authentication agent is running in this session; contact your administrator "
+        "if the action is denied. Do not launch Open40VPN with sudo.",
+    ),
+    (
         {
             VpnErrorCode.HELPER_NOT_AVAILABLE,
             VpnErrorCode.HELPER_VERSION_MISMATCH,
             VpnErrorCode.HELPER_CAPABILITY_MISMATCH,
             VpnErrorCode.HELPER_STARTUP_FAILED,
             VpnErrorCode.POLKIT_UNAVAILABLE,
-            VpnErrorCode.PRIVILEGE_DENIED,
             VpnErrorCode.IPSEC_BACKEND_MISSING,
             VpnErrorCode.IPSEC_DAEMON_START_FAILED,
             VpnErrorCode.OPENFORTIVPN_MISSING,

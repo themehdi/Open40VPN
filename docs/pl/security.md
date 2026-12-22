@@ -20,10 +20,10 @@ GUI nigdy nie działa jako root. Odmawia startu przy UID 0. Dodatkowe prawa do
 PPP, tras i DNS należą do pomocnika, nie do procesu Qt.
 
 Akcja polkit: `com.open40vpn.manage-vpn`. Domyślne wartości
-paczki to `allow_any=no`, `allow_inactive=no` i `allow_active=yes`.
-**Aktywny lokalny** użytkownik pulpitu może uruchomić pomocnika przez
-`pkexec` bez hasła administratora. Sesje nieaktywne i wywołania nietlokalne
-są odmową. Pomocnik nadal wykonuje uprzywilejowane operacje sieciowe (tunele,
+paczki w wersji 2.7.6 to `allow_any=auth_admin`, `allow_inactive=auth_admin`
+i `allow_active=yes`. **Aktywny lokalny** użytkownik pulpitu może uruchomić
+pomocnika przez `pkexec` bez hasła administratora. Sesje nieaktywne i zdalne
+wymagają uwierzytelnienia administratora bez zapamiętywania autoryzacji. Pomocnik nadal wykonuje uprzywilejowane operacje sieciowe (tunele,
 trasy, DNS); to nie jest VPN bez uprawnień. Tę zgodę otrzymują wszyscy
 aktywni lokalni użytkownicy stacji. Instalacja i aktualizacja paczki nadal
 wymagają uprawnień administratora. GUI nie jest uruchamiane przez pkexec.

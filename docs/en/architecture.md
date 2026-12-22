@@ -14,9 +14,12 @@ Privileged helper            root via polkit (pkexec)
 The GUI must never become the helper and must never run as root. `pkexec`
 starts only `/usr/libexec/open40vpn/vpn-helper`. The desktop
 application is not launched with pkexec or sudo. The packaged action uses
-`allow_active=yes` with `allow_inactive=no` and `allow_any=no`, so an active
-local desktop user does not enter an administrator password for Connect,
-Disconnect, or Reconnect. The helper still runs as root.
+`allow_active=yes` with `allow_inactive=auth_admin` and `allow_any=auth_admin`
+in v2.7.6. Active local desktop users retain password-free access to the
+helper; inactive and non-local sessions require administrator authentication
+for each new helper launch. The helper still runs as root. The client waits
+for the live, compatible privileged helper's hello before sending a request
+or credentials.
 
 Update checks run in a background Qt thread after an explicit About action or
 an optional delayed automatic check (at most once per 24 hours). They query

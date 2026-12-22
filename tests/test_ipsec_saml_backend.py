@@ -253,7 +253,7 @@ def test_successful_callback_does_not_report_connected_without_child_sa(tmp_path
     _wait_runtime_secrets(runtime, harness)
     joined = _joined_logs(harness)
     assert "IPsec SAML pre-authentication completed." in joined
-    assert "Starting private IKEv2 runtime." in joined
+    assert "Requesting private IKEv2 runtime." in joined
     assert "The VPN tunnel is not started in this slice." not in joined
     _assert_secrets_absent(joined)
     assert session.credentials.tokenid == ""

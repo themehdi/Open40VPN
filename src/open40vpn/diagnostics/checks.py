@@ -39,6 +39,7 @@ from open40vpn.diagnostics.model import (
 )
 from open40vpn.diagnostics.platform_info import (
     architecture,
+    authorization_session_summary,
     desktop_session_type,
     installed_strongswan_version,
     installed_swanctl_version,
@@ -501,7 +502,14 @@ def check_polkit_authorization() -> DiagnosticCheck:
         label="polkit prompt",
         status=CheckStatus.INFO,
         summary="Interactive authorization is requested when a VPN is started.",
-        detail="Diagnostics does not prompt for a password or launch pkexec.",
+        detail=(
+            f"Authorization session: {authorization_session_summary()}. "
+            "Diagnostics does not prompt for a password or launch pkexec."
+        ),
+        hint=(
+            "Remote/inactive sessions require administrator authentication. "
+            "Ensure a desktop polkit authentication agent is running in your session."
+        ),
         group=GROUP_VPN,
     )
 
