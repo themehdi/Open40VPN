@@ -59,7 +59,7 @@ Run as your ordinary user, not root:
 ```bash
 git clone https://github.com/themehdi/Open40VPN.git
 cd Open40VPN
-git checkout --detach 618c97443f09e365b22924a36da6418fb5b4dbf2
+git checkout --detach 3a84200bfafc92b876d9c56f75b07faf6ab1b900
 ```
 
 Review the checked-out source and build scripts. After review, continue:
@@ -82,8 +82,8 @@ The development extra includes full PySide6, including the optional embedded SAM
 For this release:
 
 ```bash
-python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.7.5-1_amd64.deb
-bash scripts/inspect-deb.sh dist/open40vpn_2.7.5-1_amd64.deb
+python3 scripts/check-version-consistency.py --deb dist/open40vpn_2.7.6-1_amd64.deb
+bash scripts/inspect-deb.sh dist/open40vpn_2.7.6-1_amd64.deb
 ```
 
 VPN DNS management requires a working `systemd-resolved` service. If it is not active, review the host's DNS setup before installing or activating it; doing so can change `/etc/resolv.conf`. The one-command installer provides DNS checks and a rollback attempt on failure. For a manual installation, ensure DNS is operational first.
@@ -91,7 +91,7 @@ VPN DNS management requires a working `systemd-resolved` service. If it is not a
 ```bash
 resolvectl status
 getent hosts github.com
-sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.7.5-1_amd64.deb
+sudo apt-get -o DPkg::Lock::Timeout=300 --no-remove install ./dist/open40vpn_2.7.6-1_amd64.deb
 ```
 
 Use the actual generated filename if building another version. Never transfer the package to a different distribution.
@@ -103,9 +103,9 @@ sudo ss -lunp '( sport = :500 or sport = :4500 )'
 sudo ipsec statusall
 ```
 
-If the newly installed `strongswan-starter.service` owns the ports, only disable it after verifying there are no configured connections or active security associations and confirming that it is not needed by another application. Never stop an unknown or active VPN daemon.
+For v2.7.6, run `bash install.sh --check-ike` from the reviewed checkout to check and safely resolve a conflict without rebuilding. The installer verifies socket ownership, loaded VPN configurations and active/connecting tunnels before offering to disable an idle system starter. Only consent if you do not need that service. Never stop an unknown or active VPN daemon.
 
-Launch from a regular local desktop session:
+Launch as your regular desktop user. XRDP and other non-local or inactive sessions may require explicit administrator authorization through polkit:
 
 ```bash
 open40vpn

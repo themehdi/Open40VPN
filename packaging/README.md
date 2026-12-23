@@ -25,7 +25,7 @@ From a clean checkout:
 ./scripts/build-deb.sh
 ```
 
-The script writes `dist/open40vpn_2.7.5-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
+The script writes `dist/open40vpn_2.7.6-1_amd64.deb` (host-specific, do not redistribute across distributions) and prints
 its path and SHA-256. It does not install the package, publish anything, or
 modify user configuration. Tag workflow `.github/workflows/release.yml` runs
 this same script. Do not duplicate packaging logic in YAML.
@@ -47,7 +47,7 @@ install and is not a user venv. A clean `.deb` install does not require
 ## Install
 
 ```bash
-sudo apt-get --no-remove install ./dist/open40vpn_2.7.5-1_amd64.deb
+sudo apt-get --no-remove install ./dist/open40vpn_2.7.6-1_amd64.deb
 ```
 
 An independent signed APT repository has not been established. Direct `.deb`
@@ -85,7 +85,7 @@ The Ubuntu package **Depends** on distro strongSwan packages (`strongswan`,
 `strongswan-charon`, `strongswan-swanctl`, `libcharon-extra-plugins`,
 `libcharon-extauth-plugins`). They are not bundled. `/etc/strongswan.conf`
 is not modified. Install, upgrade, and removal **do not** stop or disable
-`strongswan-starter`. The uniquely named plugin `.so` is not given a
+`strongswan-starter`. The separate v2.7.6 [source installer](../docs/install/source.md#recover-from-an-ike-port-conflict-v276-and-newer) can offer to disable a verified idle starter only with explicit consent. The uniquely named plugin `.so` is not given a
 `/etc/strongswan.d/charon/` snippet, so system charon does not load it.
 Optional IPsec PSK and XAuth password storage uses the packaged Python
 `keyring` Secret Service interface. There is no plaintext fallback in

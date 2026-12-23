@@ -1,6 +1,6 @@
 # Installation
 
-Install the prebuilt package for your exact distribution where available. Download both the package and its matching `.sha256` file from the [v2.7.5 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.5), then [verify the checksum](verification.md) before installing. Release checksums are not independently signed. Do not install an RPM or DEB from a different distribution.
+Install the prebuilt package for your exact distribution where available. Download both the package and its matching `.sha256` file from the [v2.7.6 release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.6), then [verify the checksum](verification.md) before installing. Release checksums are not independently signed. Do not install an RPM or DEB from a different distribution.
 
 | Distribution | Architecture | Installation guide | Validation |
 | --- | --- | --- | --- |
@@ -8,7 +8,9 @@ Install the prebuilt package for your exact distribution where available. Downlo
 | Debian 13 | amd64 | [Debian](debian.md) | Desktop tested |
 | Fedora 44 | x86_64 | [Fedora](fedora.md) | Desktop tested |
 | Rocky Linux 9 / 10 | x86_64 | [Rocky Linux](rocky.md) | 9 desktop tested; 10 CI verified |
-| Gentoo glibc/systemd | amd64 | [Gentoo](gentoo.md) | Experimental source build |
+| Gentoo glibc/systemd | amd64 | [Gentoo](gentoo.md) | Experimental native install/uninstall passed CI; live VPN testing pending |
+
+The [v2.7.6 release workflow](https://github.com/themehdi/Open40VPN/actions/runs/51198854215) passed for every target above. Desktop-tested labels refer to existing platform VPN validation, not a live test of every v2.7.6 package.
 
 ## Before installation
 

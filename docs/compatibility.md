@@ -17,6 +17,8 @@
 | IKEv2 session resumption | Research required |
 | Windows and macOS | Not supported |
 
+The v2.7.6 release build and automated validation passed for all seven Linux targets listed above. The v2.7.6 development authorization fix was also tested on Debian 13 with XRDP. Separate live desktop testing is still needed for Rocky Linux 10 and experimental Gentoo.
+
 Compatibility depends on the firewall OS version, gateway configuration, identity provider policy and installed VPN components. The existing VPN backend has upstream live-test history, but our new enhancements have not completed integration testing.
 
 See [known limitations](en/limitations.md) and [installation by distribution](install/README.md).

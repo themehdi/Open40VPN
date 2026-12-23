@@ -1,6 +1,6 @@
 # Installation and updates
 
-The current user-facing instructions are maintained in [Installation](../install/README.md). Choose the package matching your distribution, verify its SHA-256 checksum, and review the host VPN/DNS prerequisites.
+For the [v2.7.6 stable release](https://github.com/themehdi/Open40VPN/releases/tag/v2.7.6), the current user-facing instructions are maintained in [Installation](../install/README.md). Choose the package matching your distribution, verify its SHA-256 checksum, and review the host VPN/DNS prerequisites.
 
 - [Release verification and trust](../install/verification.md)
 - [Source installer](../install/source.md) and [manual build](../install/build-from-source.md)

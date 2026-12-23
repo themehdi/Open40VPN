@@ -1,6 +1,8 @@
 # Project information
 
-**New in v2.7.5:** Routing and Split DNS inspection, negotiated IPsec suites, bandwidth graph, connection history, profile groups and favorites, optional network recovery, single-instance desktop relaunch and a dedicated development update channel. See [the v2.7.5 feature guide](en/development-2.7.5.md).
+**New in v2.7.6:** Remote desktop (including XRDP) administrator authorization, live privileged-helper verification and clearer startup error reporting, plus safe idle strongSwan port-conflict recovery on Debian/Ubuntu. See the [release notes](../CHANGELOG.md) and [installation guides](install/README.md).
+
+**Introduced in v2.7.5:** Routing and Split DNS inspection, negotiated IPsec suites, bandwidth graph, connection history, profile groups and favorites, optional network recovery, single-instance desktop relaunch and a dedicated development update channel. See [the v2.7.5 feature guide](en/development-2.7.5.md).
 
 **Independent, open-source SSL VPN and IPsec remote access for Linux.**
 

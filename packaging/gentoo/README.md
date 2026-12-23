@@ -2,7 +2,7 @@
 
 Initial target: Gentoo amd64 with a glibc desktop systemd profile. OpenRC
 and musl are not supported yet. The native package build, component
-detection and unmerge passed CI; live desktop connection testing is pending.
+detection and unmerge passed the v2.7.6 release CI; live desktop connection testing is pending.
 
 ## Install or upgrade
 
