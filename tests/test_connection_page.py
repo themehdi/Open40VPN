@@ -54,6 +54,19 @@ def test_connection_page_with_sso_profile(qapp, profile_manager: ProfileManager)
     assert page.action_text() == "Disconnect"
     assert page.status_text() == "Connected"
     assert page.reconnect_button_visible() is True
+    assert harness.backend.snapshot().ssl_transport == "tls"
+    assert page._ssl_transport_label.text() == "TLS (TCP)"
+    assert not page._ssl_transport_label.isHidden()
+    # The UI can render a DTLS report without treating a preference as negotiation.
+    page.apply_snapshot(replace(harness.backend.snapshot(), ssl_transport="dtls"))
+    assert page._ssl_transport_label.text() == "DTLS (UDP)"
+    page.apply_snapshot(replace(harness.backend.snapshot(), ssl_transport=None))
+    assert page._ssl_transport_label.text() == "Not reported"
+    page.apply_snapshot(replace(harness.backend.snapshot(), vpn_backend="ipsec"))
+    assert page._ssl_transport_label.isHidden()
+    page.apply_snapshot(replace(harness.backend.snapshot(), state=ConnectionState.DISCONNECTED))
+    assert page._ssl_transport_label.isHidden()
+    assert page._ssl_transport_label.text() == "—"
 
 
 def test_connection_page_sso_notice_is_short(qapp, profile_manager: ProfileManager) -> None:

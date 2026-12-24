@@ -2037,6 +2037,15 @@ class VpnBackend:
             traffic_sample=self._traffic_sample,
             traffic_rates=self._traffic_rates,
             ipsec_suites=self._ipsec_suites if time.monotonic() - self._ipsec_suites_at < 7 else (),
+            # The current SSL engine is PPP over TLS only. Do not infer DTLS
+            # from requested settings or IPsec UDP encapsulation.
+            ssl_transport=(
+                "tls"
+                if self._state is ConnectionState.CONNECTED
+                and self._profile is not None
+                and self._profile.is_ssl()
+                else None
+            ),
         )
 
     def _notify(self, event: VpnEvent) -> None:

@@ -130,6 +130,12 @@ class ConnectionPage(QWidget):
         self._negotiated_label.setTextFormat(Qt.TextFormat.PlainText)
         self._negotiated_label.setWordWrap(True)
         form.addRow("Negotiated IPsec:", self._negotiated_label)
+        self._ssl_transport_label = QLabel("—")
+        self._ssl_transport_label.setObjectName("sslTransportValue")
+        self._ssl_transport_label.setTextFormat(Qt.TextFormat.PlainText)
+        form.addRow("SSL VPN transport:", self._ssl_transport_label)
+        self._connection_details_form = form
+        form.setRowVisible(self._ssl_transport_label, False)
         self._traffic_graph = TrafficGraph()
         self._traffic_peak = QLabel("RX (teal) / TX (orange)")
         self._traffic_peak.setObjectName("trafficPeak")
@@ -286,6 +292,13 @@ class ConnectionPage(QWidget):
                 if snapshot.state is ConnectionState.CONNECTED and snapshot.vpn_backend == "ipsec"
                 else "—"
             )
+        )
+        show_ssl_transport = connected and snapshot.vpn_backend == "openfortivpn"
+        self._connection_details_form.setRowVisible(self._ssl_transport_label, show_ssl_transport)
+        self._ssl_transport_label.setText(
+            {"tls": "TLS (TCP)", "dtls": "DTLS (UDP)"}.get(snapshot.ssl_transport, "Not reported")
+            if show_ssl_transport
+            else "—"
         )
         if snapshot.connected_since is None:
             self._duration_label.setText("—")
