@@ -69,6 +69,7 @@ def tray_action_enabled(snapshot: VpnSnapshot) -> dict[str, bool]:
             and (not snapshot.manual_reconnect)
             and (connected or idle)
             and bool(snapshot.profile_id)
+            and snapshot.vpn_backend != "openconnect"
         ),
         "quit": True,
     }

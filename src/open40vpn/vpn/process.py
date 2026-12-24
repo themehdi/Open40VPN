@@ -60,7 +60,9 @@ class SubprocessVpnProcess:
         on_output: OutputCallback,
         on_exit: ExitCallback,
         env: Mapping[str, str] | None = None,
+        stdin_text: str | None = None,
     ) -> None:
+        self._stdin_text = stdin_text
         self.argv = list(argv)
         self.env = dict(env) if env is not None else None
         self._on_output = on_output
@@ -75,9 +77,11 @@ class SubprocessVpnProcess:
         return self._proc.pid
 
     def start(self) -> None:
+        initial_input = self._stdin_text
+        self._stdin_text = None
         self._proc = subprocess.Popen(  # noqa: S603 — list argv, shell=False
             self.argv,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.PIPE if initial_input is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -86,12 +90,32 @@ class SubprocessVpnProcess:
             start_new_session=True,
             env=self.env,
         )
+        if initial_input is not None and self._proc.stdin is not None:
+            try:
+                self._proc.stdin.write(initial_input)
+                self._proc.stdin.flush()
+            except (BrokenPipeError, OSError):
+                pass  # the reader reports the child exit
+            finally:
+                initial_input = None
+                try:
+                    self._proc.stdin.close()
+                except OSError:
+                    pass
         self._reader = threading.Thread(
             target=self._read_output,
             name="openfortivpn-log",
             daemon=True,
         )
         self._reader.start()
+
+    def request_stats(self) -> None:
+        """Ask the owned OpenConnect process for its live SIGUSR1 status."""
+        if self._proc is not None and self._proc.poll() is None:
+            try:
+                self._proc.send_signal(signal.SIGUSR1)
+            except ProcessLookupError:
+                pass
 
     def terminate(self) -> None:
         self._signal_child(signal.SIGTERM, fallback=lambda proc: proc.terminate())
@@ -129,6 +153,17 @@ class SubprocessVpnProcess:
                 self._on_output(line.rstrip("\n"))
         code = self._proc.wait()
         self._on_exit(code)
+
+
+class OpenConnectVpnProcess(SubprocessVpnProcess):
+    """Give OpenConnect time to run its own vpnc-script disconnect cleanup."""
+
+    def terminate(self) -> None:
+        if self._proc is not None and self._proc.poll() is None:
+            try:
+                self._proc.terminate()
+            except ProcessLookupError:
+                pass
 
 
 def default_process_factory(

@@ -22,7 +22,9 @@ from open40vpn.helper.protocol import (
     ALLOWED_OPERATIONS,
     ALLOWED_REQUEST_KEYS,
     BACKEND_IPSEC,
+    BACKEND_OPENCONNECT,
     BACKEND_OPENFORTIVPN,
+    CAPABILITY_SSL_OPENCONNECT,
     CAPABILITY_SSL_RESOLVED_DNS,
     FORBIDDEN_REQUEST_KEYS,
     SSL_DNS_MODE_LEGACY,
@@ -32,6 +34,7 @@ from open40vpn.helper.protocol import (
     SslDnsSettings,
 )
 from open40vpn.vpn.ipsec.secrets import IpsecCredentials
+from open40vpn.vpn.openconnect import OpenConnectCredentials, valid_credentials
 
 _HOSTNAME_RE = re.compile(
     r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*"
@@ -46,7 +49,7 @@ _SHELL_META = frozenset(";&|<>$`(){}!\\\"'\n\r\t,*?~#")
 _PORT_MSG = "Port must be an integer between 1 and 65535."
 _GW_HOST_MSG = "Gateway must be a hostname or IP address."
 _AUTH_MODE_MSG = "Authentication mode must be saml or standard."
-_BACKEND_MSG = "VPN backend must be openfortivpn or ipsec."
+_BACKEND_MSG = "VPN backend must be openfortivpn, openconnect or ipsec."
 
 
 def _parse_ipsec_settings(payload: object):
@@ -178,6 +181,7 @@ def parse_request_payload(payload: object) -> tuple[str, ConnectRequest | None]:
     elif ipsec_payload not in (None, {}):
         raise HelperProtocolError("INVALID_IPSEC", "IPsec settings are only valid for IPsec.")
     dns_settings = parse_ssl_dns_payload(payload.get("dns"), backend=backend)
+    _validate_openconnect(backend, auth_mode, payload.get("trusted_certificate_fingerprint"))
     request = ConnectRequest(
         gateway=validate_gateway(payload.get("gateway")),
         port=validate_port(payload.get("port")),
@@ -205,6 +209,25 @@ def parse_request_line(line: str) -> tuple[str, ConnectRequest | None, str | Non
         request_id = None
     operation, request = parse_request_payload(payload)
     return operation, request, request_id
+
+
+def _validate_openconnect(backend: str, auth_mode: str, pin: object) -> None:
+    if backend != BACKEND_OPENCONNECT:
+        return
+    if auth_mode != "standard" or pin not in (None, ""):
+        raise HelperProtocolError(
+            "INVALID_PROFILE",
+            "OpenConnect requires username/password authentication and system CA trust.",
+        )
+
+
+def parse_openconnect_credentials(payload: object) -> OpenConnectCredentials:
+    if not isinstance(payload, dict) or payload.get("psk") not in (None, ""):
+        raise HelperProtocolError("OPENCONNECT_CREDENTIALS", "Invalid OpenConnect credentials.")
+    username, password = payload.get("username"), payload.get("password")
+    if not valid_credentials(username, password):
+        raise HelperProtocolError("OPENCONNECT_CREDENTIALS", "Enter a valid username and password.")
+    return OpenConnectCredentials(username.strip(), password)
 
 
 def parse_credentials_payload(payload: object) -> IpsecCredentials:
@@ -249,6 +272,7 @@ def connect_request_from_fields(
             raise HelperProtocolError("UNSUPPORTED_IPSEC", settings.support_summary())
         ipsec_data = settings.to_json()
     dns_settings = parse_ssl_dns_payload(dns, backend=backend)
+    _validate_openconnect(backend, auth_mode, trusted_certificate_fingerprint)
     return ConnectRequest(
         gateway=validate_gateway(gateway),
         port=validate_port(port),
@@ -329,6 +353,8 @@ def _split_domain_text(value: str) -> list[str]:
 
 def required_helper_capabilities_for_request(request: ConnectRequest) -> frozenset[str]:
     """Return helper capabilities required to execute *request*."""
+    if request.backend == BACKEND_OPENCONNECT:
+        return frozenset({CAPABILITY_SSL_OPENCONNECT})
     if request.backend == BACKEND_OPENFORTIVPN:
         if request.dns is not None and request.dns.is_split():
             return frozenset({CAPABILITY_SSL_RESOLVED_DNS})

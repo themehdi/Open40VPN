@@ -29,17 +29,20 @@ APPROVED_OPENFORTIVPN_PATHS: tuple[str, ...] = (
 
 BACKEND_OPENFORTIVPN = "openfortivpn"
 BACKEND_IPSEC = "ipsec"
-ALLOWED_BACKENDS = frozenset({BACKEND_OPENFORTIVPN, BACKEND_IPSEC})
+BACKEND_OPENCONNECT = "openconnect"
+ALLOWED_BACKENDS = frozenset({BACKEND_OPENFORTIVPN, BACKEND_IPSEC, BACKEND_OPENCONNECT})
 
 CAPABILITY_IPSEC_IKEV1_PSK_XAUTH = "ipsec_ikev1_psk_xauth"
 CAPABILITY_IPSEC_IKEV2_EAP = "ipsec_ikev2_eap"
 CAPABILITY_SSL_RESOLVED_DNS = "ssl_resolved_dns"
 CAPABILITY_TRAFFIC_STATS = "traffic_stats"
+CAPABILITY_SSL_OPENCONNECT = "ssl_openconnect_dtls"
 HELPER_CAPABILITIES: tuple[str, ...] = (
     CAPABILITY_IPSEC_IKEV1_PSK_XAUTH,
     CAPABILITY_IPSEC_IKEV2_EAP,
     CAPABILITY_SSL_RESOLVED_DNS,
     CAPABILITY_TRAFFIC_STATS,
+    CAPABILITY_SSL_OPENCONNECT,
 )
 
 SSL_DNS_MODE_LEGACY = "legacy"
@@ -110,6 +113,7 @@ class HelperEventKind(Enum):
     STARTED = "started"
     EXIT = "exit"
     STATUS = "status"
+    SSL_TRANSPORT = "ssl_transport"
 
 
 @dataclass(frozen=True)
@@ -175,6 +179,7 @@ class HelperEvent:
     rx_bytes: int | None = None
     tx_bytes: int | None = None
     ipsec_suites: tuple[str, ...] = ()
+    ssl_transport: str | None = None
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,8 @@ def encode_event(event: HelperEvent) -> dict[str, Any]:
         payload["tx_bytes"] = event.tx_bytes
     if event.ipsec_suites:
         payload["ipsec_suites"] = list(validate_negotiated_suites(event.ipsec_suites))
+    if event.ssl_transport in ("tls", "dtls", "unknown"):
+        payload["ssl_transport"] = event.ssl_transport
     return payload
 
 
@@ -282,6 +289,11 @@ def event_from_payload(payload: dict[str, Any]) -> HelperEvent:
         rx_bytes=_optional_counter(payload.get("rx_bytes")),
         tx_bytes=_optional_counter(payload.get("tx_bytes")),
         ipsec_suites=validate_negotiated_suites(payload.get("ipsec_suites")),
+        ssl_transport=(
+            payload["ssl_transport"]
+            if payload.get("ssl_transport") in ("tls", "dtls", "unknown")
+            else None
+        ),
     )
 
 

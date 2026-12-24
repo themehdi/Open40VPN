@@ -16,6 +16,8 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
 from open40vpn.helper.protocol import (
+    BACKEND_OPENCONNECT,
+    BACKEND_OPENFORTIVPN,
     SSL_DNS_MODE_LEGACY,
     SSL_DNS_MODE_SPLIT,
     SSL_DNS_MODES,
@@ -102,6 +104,7 @@ STORED_FIELDS = (
     "vpn_type",
     "ssl_dns_mode",
     "ssl_local_dns_domains",
+    "ssl_backend",
 )
 
 _MAX_NAME_LENGTH = 200
@@ -146,6 +149,7 @@ class ConnectionProfile:
     ipsec: IpsecSettings | None = None
     ssl_dns_mode: str = SSL_DNS_MODE_LEGACY
     ssl_local_dns_domains: tuple[str, ...] = ()
+    ssl_backend: str = BACKEND_OPENFORTIVPN
 
     def to_json(self) -> dict[str, object]:
         """Return the JSON-serialisable record. Secret keys are never included."""
@@ -158,10 +162,14 @@ class ConnectionProfile:
             payload["ipsec"] = settings.to_json()
             payload.pop("ssl_dns_mode", None)
             payload.pop("ssl_local_dns_domains", None)
+            payload.pop("ssl_backend", None)
         return payload
 
     def is_ssl(self) -> bool:
         return self.vpn_type == VPN_TYPE_SSL
+
+    def uses_openconnect(self) -> bool:
+        return self.is_ssl() and self.ssl_backend == BACKEND_OPENCONNECT
 
     def is_ipsec(self) -> bool:
         return self.vpn_type == VPN_TYPE_IPSEC
@@ -192,6 +200,8 @@ class ConnectionProfile:
         return PROFILE_FAMILY_SSL
 
     def vpn_type_label(self) -> str:
+        if self.uses_openconnect():
+            return "SSL VPN (OpenConnect)"
         return PROFILE_FAMILY_LABELS.get(self.profile_family(), VPN_TYPE_SSL_LABEL)
 
     def is_connectable(self) -> bool:
@@ -292,6 +302,7 @@ def build_profile(
     ipsec: object = None,
     ssl_dns_mode: object = SSL_DNS_MODE_LEGACY,
     ssl_local_dns_domains: object = (),
+    ssl_backend: object = BACKEND_OPENFORTIVPN,
 ) -> ConnectionProfile:
     """Validate and construct a profile. Raises ``ProfileValidationError``."""
     errors: list[str] = []
@@ -372,6 +383,32 @@ def build_profile(
                 "Trusted certificate fingerprint must be a SHA-256 hex digest.",
             )
 
+    if ssl_backend not in (BACKEND_OPENFORTIVPN, BACKEND_OPENCONNECT):
+        _add_error(errors, field_errors, "ssl_backend", "Select a valid SSL VPN backend.")
+    if ssl_backend == BACKEND_OPENCONNECT:
+        if type_value != VPN_TYPE_SSL or sso_value:
+            _add_error(
+                errors,
+                field_errors,
+                "ssl_backend",
+                "OpenConnect DTLS requires an SSL username/password profile.",
+            )
+        if dns_mode != SSL_DNS_MODE_LEGACY or dns_domains:
+            _add_error(
+                errors,
+                field_errors,
+                "ssl_backend",
+                "OpenConnect uses the system VPN script, not the SSL Split DNS overlay.",
+            )
+        if pin_value is not None:
+            _add_error(
+                errors,
+                field_errors,
+                "ssl_backend",
+                "Reset the existing certificate pin before selecting OpenConnect. "
+                "OpenConnect requires a certificate trusted by the system CA store.",
+            )
+
     if errors:
         raise ProfileValidationError(errors, field_errors=field_errors)
 
@@ -395,6 +432,7 @@ def build_profile(
         ipsec=ipsec_settings if type_value == VPN_TYPE_IPSEC else None,
         ssl_dns_mode=dns_mode if type_value == VPN_TYPE_SSL else SSL_DNS_MODE_LEGACY,
         ssl_local_dns_domains=dns_domains if type_value == VPN_TYPE_SSL else (),
+        ssl_backend=str(ssl_backend) if type_value == VPN_TYPE_SSL else BACKEND_OPENFORTIVPN,
     )
 
 

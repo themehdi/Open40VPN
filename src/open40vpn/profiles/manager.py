@@ -134,6 +134,7 @@ class ProfileManager:
         ipsec: object = None,
         ssl_dns_mode: object = "legacy",
         ssl_local_dns_domains: object = (),
+        ssl_backend: object = "openfortivpn",
     ) -> ConnectionProfile:
         profile = self._validated_profile(
             name=name,
@@ -147,6 +148,7 @@ class ProfileManager:
             ipsec=ipsec,
             ssl_dns_mode=ssl_dns_mode,
             ssl_local_dns_domains=ssl_local_dns_domains,
+            ssl_backend=ssl_backend,
         )
         self._profiles.append(profile)
         self._persist_and_notify()
@@ -167,6 +169,7 @@ class ProfileManager:
         ipsec: object = _UNSET,
         ssl_dns_mode: object = _UNSET,
         ssl_local_dns_domains: object = _UNSET,
+        ssl_backend: object = _UNSET,
     ) -> ConnectionProfile:
         existing = self.get(profile_id)
         if existing is None:
@@ -193,6 +196,7 @@ class ProfileManager:
             ipsec=ipsec_value,
             ssl_dns_mode=dns_mode,
             ssl_local_dns_domains=dns_domains,
+            ssl_backend=existing.ssl_backend if ssl_backend is _UNSET else ssl_backend,
             ignore_id=profile_id,
         )
         self._profiles = [profile if item.id == profile_id else item for item in self._profiles]
@@ -222,6 +226,7 @@ class ProfileManager:
             ipsec=existing.ipsec_payload(),
             ssl_dns_mode=existing.ssl_dns_mode,
             ssl_local_dns_domains=existing.ssl_local_dns_domains,
+            ssl_backend=existing.ssl_backend,
         )
 
     def export_profile(self, profile_id: str) -> dict[str, object]:
@@ -251,6 +256,7 @@ class ProfileManager:
             ipsec=fields["ipsec"],
             ssl_dns_mode=fields.get("ssl_dns_mode", "legacy"),
             ssl_local_dns_domains=fields.get("ssl_local_dns_domains", ()),
+            ssl_backend=fields.get("ssl_backend", "openfortivpn"),
         )
 
     def import_profiles(
@@ -426,6 +432,7 @@ class ProfileManager:
         ipsec: object = None,
         ssl_dns_mode: object = "legacy",
         ssl_local_dns_domains: object = (),
+        ssl_backend: object = "openfortivpn",
         ignore_id: str | None = None,
     ) -> ConnectionProfile:
         errors: list[str] = []
@@ -445,6 +452,7 @@ class ProfileManager:
                 ipsec=ipsec,
                 ssl_dns_mode=ssl_dns_mode,
                 ssl_local_dns_domains=ssl_local_dns_domains,
+                ssl_backend=ssl_backend,
             )
         except ProfileValidationError as exc:
             errors.extend(exc.errors)

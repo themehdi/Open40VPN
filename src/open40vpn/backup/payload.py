@@ -287,6 +287,8 @@ def format_restore_summary(plan: RestorePlan, *, source: Path | str | None = Non
 
 def _profile_fields(profile: ConnectionProfile) -> dict[str, Any]:
     record: dict[str, Any] = {key: getattr(profile, key) for key in STORED_FIELDS}
+    if not profile.uses_openconnect():
+        record.pop("ssl_backend", None)
     if not record.get("trusted_cert_sha256"):
         record["trusted_cert_sha256"] = None
     if profile.is_ipsec():
@@ -346,6 +348,7 @@ def _parse_profile_record(record: object) -> BackupProfile:
             ipsec=ipsec_value,
             ssl_dns_mode=record.get("ssl_dns_mode", "legacy"),
             ssl_local_dns_domains=record.get("ssl_local_dns_domains", ()),
+            ssl_backend=record.get("ssl_backend", "openfortivpn"),
         )
     except ProfileValidationError as exc:
         raise BackupFormatError("; ".join(exc.errors)) from exc

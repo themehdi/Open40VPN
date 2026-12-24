@@ -105,6 +105,7 @@ class InProcessHelperClient:
         vici_wait=None,
         runtime_dir_factory=None,
         ike_port_probe=None,
+        openconnect_factory=None,
     ) -> None:
         self._probe_installed = installed
         self._probe_version = helper_version
@@ -121,6 +122,7 @@ class InProcessHelperClient:
             vici_wait=vici_wait or (lambda path, timeout: True),
             runtime_dir_factory=runtime_dir_factory,
             ike_port_probe=ike_port_probe or free_ike_port_report,
+            **({"openconnect_factory": openconnect_factory} if openconnect_factory else {}),
         )
         self._listener: HelperListener | None = None
 

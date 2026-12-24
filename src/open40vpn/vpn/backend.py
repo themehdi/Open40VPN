@@ -18,7 +18,8 @@ from collections.abc import Callable
 from open40vpn.helper.executables import resolve_approved_executable
 from open40vpn.helper.protocol import (
     BACKEND_IPSEC,
-    BACKEND_OPENFORTIVPN,
+    BACKEND_OPENCONNECT,
+    CAPABILITY_SSL_OPENCONNECT,
     CAPABILITY_SSL_RESOLVED_DNS,
     CAPABILITY_TRAFFIC_STATS,
     CertificateInfo,
@@ -84,6 +85,7 @@ from open40vpn.vpn.models import (
     WaitReason,
     wait_reason_for,
 )
+from open40vpn.vpn.openconnect import OpenConnectCredentials, valid_credentials
 from open40vpn.vpn.timeout import TimeoutScheduler, threaded_timeout_scheduler
 from open40vpn.vpn.url_safety import InvalidAuthUrl, safe_url_for_display, validate_auth_url
 
@@ -255,6 +257,8 @@ class VpnBackend:
         self._traffic_rates: tuple[float, float] | None = None
         self._ipsec_suites: tuple[str, ...] = ()
         self._ipsec_suites_at = 0.0
+        self._openconnect_transport: str | None = None
+        self._openconnect_transport_at = 0.0
         self._profile: ConnectionProfile | None = None
         self._error_code: VpnErrorCode | None = None
         self._error_message: str | None = None
@@ -342,7 +346,14 @@ class VpnBackend:
         now = time.monotonic()
         with self._lock:
             if (
-                self._state is not ConnectionState.CONNECTED
+                not (
+                    self._state is ConnectionState.CONNECTED
+                    or (
+                        self._state is ConnectionState.CONNECTING
+                        and self._profile is not None
+                        and self._profile.uses_openconnect()
+                    )
+                )
                 or self._helper_probe is None
                 or CAPABILITY_TRAFFIC_STATS not in self._helper_probe.capabilities
             ):
@@ -365,13 +376,11 @@ class VpnBackend:
 
     def _accept_traffic(self, event: HelperEvent) -> None:
         with self._lock:
-            if (
-                self._state is not ConnectionState.CONNECTED
-                or self._traffic_pending is None
-                or event.request_id != self._traffic_pending[0]
-            ):
+            if self._traffic_pending is None or event.request_id != self._traffic_pending[0]:
                 return
             self._traffic_pending = None
+            if self._state is not ConnectionState.CONNECTED:
+                return
             now = time.monotonic()
             self._ipsec_suites = event.ipsec_suites
             self._ipsec_suites_at = now
@@ -452,6 +461,18 @@ class VpnBackend:
                 )
                 return
             capabilities = None
+        elif profile.uses_openconnect():
+            if not isinstance(credentials, OpenConnectCredentials) or not valid_credentials(
+                credentials.username, credentials.password
+            ):
+                if isinstance(credentials, OpenConnectCredentials):
+                    credentials.wipe()
+                self._fail_without_process(
+                    VpnErrorCode.OPENCONNECT_CREDENTIALS,
+                    "Enter the OpenConnect username and password to connect.",
+                )
+                return
+            capabilities = None
         else:
             credentials = None
             capabilities = self._resolve_executable(profile)
@@ -461,9 +482,13 @@ class VpnBackend:
         needed = frozenset()
         if profile.is_ipsec() and profile.ipsec is not None:
             needed = profile.ipsec.required_helper_capabilities()
+        elif profile.uses_openconnect():
+            needed = frozenset({CAPABILITY_SSL_OPENCONNECT})
         elif profile.uses_ssl_split_dns():
             needed = frozenset({CAPABILITY_SSL_RESOLVED_DNS})
         if not self._probe_helper(required_capabilities=needed):
+            if isinstance(credentials, OpenConnectCredentials):
+                credentials.wipe()
             return
 
         try:
@@ -481,10 +506,12 @@ class VpnBackend:
                     port=profile.port,
                     auth_mode="saml" if profile.use_sso else "standard",
                     trusted_certificate_fingerprint=profile.trusted_cert_sha256,
-                    backend=BACKEND_OPENFORTIVPN,
+                    backend=profile.ssl_backend,
                     dns=profile.ssl_dns_payload(),
                 )
         except HelperError as exc:
+            if isinstance(credentials, OpenConnectCredentials):
+                credentials.wipe()
             self._log.append("vpn", f"Rejected connect request: {exc.message}")
             self._fail_without_process(VpnErrorCode.INVALID_PROFILE, _INVALID_PROFILE_MESSAGE)
             return
@@ -887,12 +914,18 @@ class VpnBackend:
 
     def _effective_reconnect_locked(self) -> bool:
         profile = self._last_profile
+        if profile is not None and profile.uses_openconnect():
+            return False  # the system client owns its own in-session reconnect
         mode = self._profile_reconnect_modes.get(profile.id, "inherit") if profile else "inherit"
         return self._auto_reconnect_enabled if mode == "inherit" else mode != "off"
 
     def _always_up_locked(self) -> bool:
         profile = self._last_profile
-        return bool(profile and self._profile_reconnect_modes.get(profile.id) == "always_up")
+        return bool(
+            profile
+            and not profile.uses_openconnect()
+            and self._profile_reconnect_modes.get(profile.id) == "always_up"
+        )
 
     def _connect_for_retry(self, profile: ConnectionProfile) -> None:
         credentials = None
@@ -924,6 +957,13 @@ class VpnBackend:
         target = profile if profile is not None else self._last_profile
         if target is None:
             self._fail_without_process(VpnErrorCode.INVALID_PROFILE, _INVALID_PROFILE_MESSAGE)
+            return
+        if target.uses_openconnect():
+            if expected_active_attempt is None:
+                self._emit_error(
+                    VpnErrorCode.OPENCONNECT_CREDENTIALS,
+                    "Disconnect and connect again to enter your OpenConnect credentials.",
+                )
             return
         with self._lock:
             if expected_active_attempt is not None and (
@@ -1207,7 +1247,7 @@ class VpnBackend:
         else:
             self._log.append(
                 "vpn",
-                f"Starting privileged openfortivpn for {profile.name} "
+                f"Starting privileged {profile.ssl_backend} for {profile.name} "
                 f"({profile.gateway}:{profile.port}) mode={mode}.",
                 severity=LogLevel.DEBUG,
             )
@@ -1216,6 +1256,8 @@ class VpnBackend:
             self._helper.connect(request, self._on_helper_event, credentials=credentials)
         except HelperError as exc:
             code, message = _helper_error_to_vpn(exc)
+            if isinstance(credentials, OpenConnectCredentials):
+                credentials.wipe()
             self._log.append("vpn", exc.message, severity=LogLevel.ERROR)
             self._fail_and_clear(code, message)
             return
@@ -1274,9 +1316,31 @@ class VpnBackend:
         if event.kind is HelperEventKind.CERTIFICATE and event.certificate is not None:
             self._handle_certificate(event.certificate)
             return
+        if event.kind is HelperEventKind.SSL_TRANSPORT:
+            with self._lock:
+                if (
+                    self._state is not ConnectionState.CONNECTED
+                    or self._profile is None
+                    or not self._profile.uses_openconnect()
+                    or event.backend != BACKEND_OPENCONNECT
+                ):
+                    return
+                self._openconnect_transport = event.ssl_transport
+                self._openconnect_transport_at = time.monotonic()
+                snapshot = self._snapshot_locked()
+            self._notify(VpnEvent("state", snapshot))
+            return
         if event.kind is HelperEventKind.CONNECTED:
             snapshots: list[VpnSnapshot] = []
             with self._lock:
+                if self._profile is not None and self._profile.uses_openconnect():
+                    if event.backend != BACKEND_OPENCONNECT or event.ssl_transport not in (
+                        "dtls",
+                        "tls",
+                    ):
+                        return
+                    self._openconnect_transport = event.ssl_transport
+                    self._openconnect_transport_at = time.monotonic()
                 snapshots.extend(self._mark_connected_locked())
             for item in snapshots:
                 self._notify(VpnEvent("state", item))
@@ -1295,7 +1359,7 @@ class VpnBackend:
         with self._lock:
             profile = self._profile
         if profile is None or not profile.is_ipsec():
-            source = "openfortivpn"
+            source = profile.ssl_backend if profile else "openfortivpn"
         self._log.append(source, text)
         hint = classify_output(text)
         snapshots: list[VpnSnapshot] = []
@@ -1327,7 +1391,7 @@ class VpnBackend:
                 if ipsec:
                     self._child_sa_logged = True
                     log_child = True
-            if hint is OutputHint.CONNECTED:
+            if hint is OutputHint.CONNECTED and not (profile and profile.uses_openconnect()):
                 snapshots.extend(self._mark_connected_locked())
         if log_gateway:
             self._app_log("Connected to gateway.")
@@ -1705,8 +1769,8 @@ class VpnBackend:
         source = "openfortivpn"
         with self._lock:
             profile = self._profile
-        if profile is not None and profile.is_ipsec():
-            source = "ipsec"
+        if profile is not None:
+            source = "ipsec" if profile.is_ipsec() else profile.ssl_backend
         self._log.append(source, f"Process exited with status {code}.")
         with self._lock:
             previous = self._state
@@ -1928,6 +1992,9 @@ class VpnBackend:
         self._traffic_rates = None
         self._ipsec_suites = ()
         self._ipsec_suites_at = 0.0
+        if new_state is not ConnectionState.CONNECTED:
+            self._openconnect_transport = None
+            self._openconnect_transport_at = 0.0
         self._connected_since = time.monotonic() if new_state is ConnectionState.CONNECTED else None
         if new_state is ConnectionState.DISCONNECTED:
             self._profile = None
@@ -2000,7 +2067,7 @@ class VpnBackend:
             use_sso=None if profile is None else profile.use_sso,
             vpn_backend=None
             if profile is None
-            else (BACKEND_IPSEC if profile.is_ipsec() else BACKEND_OPENFORTIVPN),
+            else (BACKEND_IPSEC if profile.is_ipsec() else profile.ssl_backend),
             failure_reason=failure,
             helper_installed=None if probe is None else probe.installed,
             helper_version=None if probe is None else probe.helper_version,
@@ -2037,16 +2104,19 @@ class VpnBackend:
             traffic_sample=self._traffic_sample,
             traffic_rates=self._traffic_rates,
             ipsec_suites=self._ipsec_suites if time.monotonic() - self._ipsec_suites_at < 7 else (),
-            # The current SSL engine is PPP over TLS only. Do not infer DTLS
-            # from requested settings or IPsec UDP encapsulation.
-            ssl_transport=(
-                "tls"
-                if self._state is ConnectionState.CONNECTED
-                and self._profile is not None
-                and self._profile.is_ssl()
-                else None
-            ),
+            ssl_transport=self._ssl_transport_locked(),
         )
+
+    def _ssl_transport_locked(self) -> str | None:
+        if self._state is not ConnectionState.CONNECTED or self._profile is None:
+            return None
+        if not self._profile.is_ssl():
+            return None
+        if not self._profile.uses_openconnect():
+            return "tls"  # openfortivpn only supports TLS
+        if time.monotonic() - self._openconnect_transport_at < 7:
+            return self._openconnect_transport
+        return None
 
     def _notify(self, event: VpnEvent) -> None:
         for listener in list(self._listeners):
@@ -2071,6 +2141,9 @@ _CODE_MAP = {
     "PRIVILEGE_DENIED": VpnErrorCode.PRIVILEGE_DENIED,
     "SSO_NOT_SUPPORTED": VpnErrorCode.SSO_NOT_SUPPORTED,
     "OPENFORTIVPN_MISSING": VpnErrorCode.OPENFORTIVPN_MISSING,
+    "OPENCONNECT_MISSING": VpnErrorCode.OPENCONNECT_MISSING,
+    "OPENCONNECT_CREDENTIALS": VpnErrorCode.OPENCONNECT_CREDENTIALS,
+    "OPENCONNECT_START_FAILED": VpnErrorCode.VPN_PROCESS_FAILED,
     "FAILED_TO_START": VpnErrorCode.FAILED_TO_START,
     "ALREADY_CONNECTED": VpnErrorCode.ALREADY_BUSY,
     "INVALID_AUTH_URL": VpnErrorCode.INVALID_AUTH_URL,

@@ -4,6 +4,15 @@
 
 Open40VPN is an independently maintained modification of [FortiGate VPN Linux GUI](https://github.com/TimeWizard007/fortigate-vpn-linux-gui) by TimeWizard007. The first Open40VPN source release was [v2.5.0 on 2026-12-15](https://github.com/themehdi/Open40VPN/commit/46ce16e550ff0fb44a3250a55203f7b094812b9b). The upstream reference is [v1.6.2](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/commit/4b08e369959437373c2930493f94ba38241228e7); the exact imported revision is not established by the independent Git history. See [NOTICE](NOTICE) for attribution and the [upstream changelog](https://github.com/TimeWizard007/fortigate-vpn-linux-gui/blob/4b08e369959437373c2930493f94ba38241228e7/CHANGELOG.md) for earlier upstream releases. All release entries below are Open40VPN releases.
 
+## Development (v2.7.6, unreleased)
+
+- Add an opt-in, experimental system OpenConnect SSL VPN backend for username/password
+  authentication with DTLS preference and automatic TLS fallback.
+- Show the live SSL VPN data transport in Connection details; preserve existing
+  openfortivpn SSL SAML and IPsec profiles.
+- Require a compatible system OpenConnect and vpnc-script, normal CA trust, and
+  fresh connect-time credentials. Live gateway and distribution validation pending.
+
 ## [2.7.6] - 2026-12-22
 
 - Request administrator authentication for XRDP and other non-local or inactive sessions while preserving the existing active local desktop policy.

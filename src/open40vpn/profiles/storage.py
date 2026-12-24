@@ -175,8 +175,11 @@ def _record_to_profile(record: dict[object, object]) -> ConnectionProfile | None
             ipsec=cleaned.get("ipsec"),
             ssl_dns_mode=cleaned.get("ssl_dns_mode", "legacy"),
             ssl_local_dns_domains=cleaned.get("ssl_local_dns_domains", ()),
+            ssl_backend=cleaned.get("ssl_backend", "openfortivpn"),
         )
     except ProfileValidationError:
+        if cleaned.get("ssl_backend") == "openconnect":
+            return None
         try:
             return build_profile(
                 profile_id=profile_id,
@@ -191,6 +194,7 @@ def _record_to_profile(record: dict[object, object]) -> ConnectionProfile | None
                 ipsec=cleaned.get("ipsec"),
                 ssl_dns_mode=cleaned.get("ssl_dns_mode", "legacy"),
                 ssl_local_dns_domains=cleaned.get("ssl_local_dns_domains", ()),
+                ssl_backend=cleaned.get("ssl_backend", "openfortivpn"),
             )
         except ProfileValidationError:
             return None

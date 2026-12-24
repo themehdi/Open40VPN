@@ -44,7 +44,9 @@ def build_diagnostics_snapshot(
         auth_mode = snapshot.auth_mode or selected_profile.auth_label()
         pinned = bool(selected_profile.trusted_cert_sha256)
         fingerprint = selected_profile.trusted_cert_sha256
-    path = snapshot.selected_executable or detection.path
+    path = (
+        snapshot.selected_executable if snapshot.vpn_backend != "openconnect" else None
+    ) or detection.path
     version = snapshot.openfortivpn_version or detection.version
     saml = snapshot.supports_saml if snapshot.supports_saml is not None else detection.supports_saml
     cookie = (
@@ -90,6 +92,10 @@ def build_diagnostics_snapshot(
             snapshot.certificate_issuer
             or (presented.issuer if presented is not None else None)
             or "—"
+        ),
+        "vpn_backend": snapshot.vpn_backend or "—",
+        "ssl_transport": {"tls": "TLS (TCP)", "dtls": "DTLS (UDP)"}.get(
+            snapshot.ssl_transport, "—"
         ),
         "vpn_state": state_label(snapshot.state),
         "connection_state": snapshot.state.value,

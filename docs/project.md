@@ -18,6 +18,7 @@ The application uses strongSwan for IPsec, openfortivpn for SSL VPN and a native
 - Validate live tunnel counters and rates on SSL VPN and IPsec, including rekeying.
 - Validate optional embedded SAML authentication and Entra ID Conditional Access compatibility.
 - Investigate firewall-compatible IKEv2 session resumption.
+- Validate the optional [OpenConnect SSL VPN DTLS backend](en/openconnect-dtls.md) in development, including gateway interoperability and TLS fallback.
 - Improve network-change recovery, sleep recovery, diagnostics and Linux distribution coverage.
 - Continue validating automated distribution-specific package builds and the release/update channel.
 - Add independently signed release checksums and a documented GPG or Sigstore verification procedure.

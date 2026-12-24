@@ -265,7 +265,9 @@ class ConnectionPage(QWidget):
 
     def _refresh_traffic(self) -> None:
         snapshot = self._vpn.snapshot()
-        if snapshot.state is ConnectionState.CONNECTED:
+        if snapshot.state is ConnectionState.CONNECTED or (
+            snapshot.state is ConnectionState.CONNECTING and snapshot.vpn_backend == "openconnect"
+        ):
             request = getattr(self._vpn, "request_traffic", None)
             if callable(request):
                 request()
@@ -293,7 +295,7 @@ class ConnectionPage(QWidget):
                 else "—"
             )
         )
-        show_ssl_transport = connected and snapshot.vpn_backend == "openfortivpn"
+        show_ssl_transport = connected and snapshot.vpn_backend in {"openfortivpn", "openconnect"}
         self._connection_details_form.setRowVisible(self._ssl_transport_label, show_ssl_transport)
         self._ssl_transport_label.setText(
             {"tls": "TLS (TCP)", "dtls": "DTLS (UDP)"}.get(snapshot.ssl_transport, "Not reported")
@@ -442,7 +444,7 @@ class ConnectionPage(QWidget):
         profile = self.selected_profile()
         has_profile = profile is not None
         missing = self._openfortivpn_path is None and not (
-            profile is not None and profile.is_ipsec()
+            profile is not None and (profile.is_ipsec() or profile.uses_openconnect())
         )
         waiting = snapshot.state is ConnectionState.WAITING_FOR_AUTH
         waiting_cert = snapshot.state is ConnectionState.WAITING_FOR_CERTIFICATE_TRUST
@@ -527,7 +529,11 @@ class ConnectionPage(QWidget):
         self._action_button.setToolTip(blocked or "")
         state = snapshot.state
         closing = snapshot.shutdown_in_progress or state is ConnectionState.CLOSING
-        self._reconnect_button.setVisible(state is ConnectionState.CONNECTED and not closing)
+        self._reconnect_button.setVisible(
+            state is ConnectionState.CONNECTED
+            and not closing
+            and snapshot.vpn_backend != "openconnect"
+        )
         self._reconnect_button.setEnabled(state is ConnectionState.CONNECTED and not closing)
         if closing:
             self._action_button.setText("Closing...")
@@ -677,6 +683,8 @@ def _error_title(code: VpnErrorCode | None) -> str:
     mapping = {
         VpnErrorCode.SSO_NOT_SUPPORTED: "SAML/SSO not available",
         VpnErrorCode.OPENFORTIVPN_MISSING: "openfortivpn is missing",
+        VpnErrorCode.OPENCONNECT_MISSING: "OpenConnect is missing",
+        VpnErrorCode.OPENCONNECT_CREDENTIALS: "OpenConnect credentials required",
         VpnErrorCode.PERMISSION_DENIED: "Insufficient privileges",
         VpnErrorCode.AUTH_FAILURE: "Authentication failed",
         VpnErrorCode.FAILED_TO_START: "Failed to start VPN",

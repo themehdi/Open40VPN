@@ -437,6 +437,16 @@ class ProfileEditorDialog(QDialog):
         self._ssl_auth_layout.setSpacing(4)
         self._ssl_auth_layout.addWidget(self._saml_radio)
         self._ssl_auth_layout.addWidget(self._password_radio)
+        self._openconnect_dtls = QCheckBox("Prefer DTLS (OpenConnect, experimental)")
+        self._openconnect_dtls.setObjectName("profileSslOpenConnect")
+        self._openconnect_dtls.setToolTip(
+            "Requires openconnect and vpnc-script from your Linux distribution. "
+            "Username/password and system CA trust only; automatic TLS fallback. "
+            "The OpenFortiVPN Split DNS overlay is not available with this engine."
+        )
+        self._openconnect_dtls.setEnabled(False)
+        self._ssl_auth_layout.addWidget(self._openconnect_dtls)
+        self._password_radio.toggled.connect(self._sync_auth_fields)
 
         self._ssl_split_dns = QCheckBox("Split DNS (systemd-resolved)")
         self._ssl_split_dns.setObjectName("profileSslSplitDns")
@@ -553,6 +563,7 @@ class ProfileEditorDialog(QDialog):
             if profile.is_ipsec():
                 self._apply_ipsec(profile.ipsec or default_ipsec_settings())
             else:
+                self._openconnect_dtls.setChecked(profile.uses_openconnect())
                 self._ssl_split_dns.setChecked(profile.uses_ssl_split_dns())
                 self._ssl_local_domains.setText(" ".join(profile.ssl_local_dns_domains))
             self._refresh_cert_status(profile.trusted_cert_sha256)
@@ -646,7 +657,19 @@ class ProfileEditorDialog(QDialog):
                 if ipsec or not self._ssl_split_dns.isChecked()
                 else SSL_DNS_MODE_SPLIT
             ),
-            "ssl_local_dns_domains": (() if ipsec else self._ssl_local_domains.text()),
+            "ssl_local_dns_domains": (
+                ()
+                if ipsec
+                or (self._openconnect_dtls.isChecked() and not self._ssl_split_dns.isChecked())
+                else self._ssl_local_domains.text()
+            ),
+            "ssl_backend": (
+                "openconnect"
+                if not ipsec
+                and self._password_radio.isChecked()
+                and self._openconnect_dtls.isChecked()
+                else "openfortivpn"
+            ),
         }
         if self._existing is not None:
             values["trusted_cert_sha256"] = (
@@ -694,6 +717,10 @@ class ProfileEditorDialog(QDialog):
     def _sync_auth_fields(self) -> None:
         ipsec = self._is_ipsec_family()
         self._username_row.setVisible(ipsec or self._password_radio.isChecked())
+        eligible = not ipsec and self._password_radio.isChecked()
+        self._openconnect_dtls.setEnabled(eligible)
+        if not eligible:
+            self._openconnect_dtls.setChecked(False)
         if ipsec:
             self._sync_ipsec_auth_ui()
 

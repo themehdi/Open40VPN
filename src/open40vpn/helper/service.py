@@ -56,8 +56,15 @@ from open40vpn.helper.ipsec_runtime import (
     wipe_runtime_dir,
     write_ipsec_runtime,
 )
+from open40vpn.helper.openconnect import (
+    OPENCONNECT_ENV,
+    build_openconnect_argv,
+    create_username_config,
+    resolve_openconnect,
+)
 from open40vpn.helper.protocol import (
     BACKEND_IPSEC,
+    BACKEND_OPENCONNECT,
     HELPER_CAPABILITIES,
     HELPER_VERSION,
     PROTOCOL_VERSION,
@@ -83,7 +90,11 @@ from open40vpn.helper.traffic import (
     parse_negotiated_suites,
     read_ppp_counters,
 )
-from open40vpn.helper.validation import parse_credentials_payload, parse_request_line
+from open40vpn.helper.validation import (
+    parse_credentials_payload,
+    parse_openconnect_credentials,
+    parse_request_line,
+)
 from open40vpn.vpn.capabilities import (
     OpenfortivpnCapabilities,
     format_saml_unsupported_message,
@@ -136,7 +147,13 @@ from open40vpn.vpn.ipsec.split_include import (
     parse_split_include_log_line,
 )
 from open40vpn.vpn.log_redaction import redact_log_line
-from open40vpn.vpn.process import ProcessFactory, VpnProcess, default_process_factory
+from open40vpn.vpn.openconnect import OpenConnectCredentials, parse_counters, parse_transport_report
+from open40vpn.vpn.process import (
+    OpenConnectVpnProcess,
+    ProcessFactory,
+    VpnProcess,
+    default_process_factory,
+)
 from open40vpn.vpn.saml_parse import SamlEventKind, parse_saml_output
 from open40vpn.vpn.url_safety import InvalidAuthUrl, validate_auth_url
 
@@ -176,8 +193,10 @@ class HelperService:
         ike_port_probe: IkePortProbe | None = None,
         ssl_dns_state_path: Path | None = None,
         ssl_lan_dns_state_path: Path | None = None,
+        openconnect_factory: Callable[..., VpnProcess] = OpenConnectVpnProcess,
     ) -> None:
         self._factory = process_factory
+        self._openconnect_factory = openconnect_factory
         self._selector = selector if selector is not None else _default_selector
         self._listener = listener
         self._grace_seconds = grace_seconds
@@ -196,6 +215,13 @@ class HelperService:
         self._connected_emitted = False
         self._saml_url_emitted = False
         self._pending_ipsec: ConnectRequest | None = None
+        self._openconnect_active = False
+        self._openconnect_configured = False
+        self._openconnect_config: Path | None = None
+        self._openconnect_transport: str | None = None
+        self._openconnect_counters: tuple[int, int] | None = None
+        self._openconnect_counters_at = 0.0
+        self._openconnect_error: str | None = None
         self._ipsec_runtime: Path | None = None
         self._ipsec_files: IpsecRuntimeFiles | None = None
         self._ipsec_swanctl: str | None = None
@@ -274,13 +300,14 @@ class HelperService:
             return event
         if operation == "connect":
             assert request is not None
-            if request.backend == BACKEND_IPSEC:
+            self._pending_ipsec = None
+            if request.backend in (BACKEND_IPSEC, BACKEND_OPENCONNECT):
                 self._pending_ipsec = request
                 event = HelperEvent(
                     kind=HelperEventKind.ACK,
                     request_id=request_id,
                     state="starting",
-                    backend=BACKEND_IPSEC,
+                    backend=request.backend,
                 )
                 self._emit(event)
                 return event
@@ -294,16 +321,20 @@ class HelperService:
             if pending is None:
                 raise HelperProtocolError(
                     "INVALID_CREDENTIALS",
-                    "Credentials were sent without an IPsec connect request.",
+                    "Credentials were sent without a pending connect request.",
                 )
             payload = json.loads(line)
-            credentials = parse_credentials_payload(payload)
+            credentials = (
+                parse_openconnect_credentials(payload)
+                if pending.backend == BACKEND_OPENCONNECT
+                else parse_credentials_payload(payload)
+            )
             self.connect(pending, credentials=credentials)
             event = HelperEvent(
                 kind=HelperEventKind.ACK,
                 request_id=request_id,
                 state="starting",
-                backend=BACKEND_IPSEC,
+                backend=pending.backend,
             )
             self._emit(event)
             return event
@@ -312,7 +343,7 @@ class HelperService:
     def connect(
         self,
         request: ConnectRequest,
-        credentials: IpsecCredentials | None = None,
+        credentials: IpsecCredentials | OpenConnectCredentials | None = None,
     ) -> None:
         """Start the selected VPN backend for a validated request."""
         with self._lock:
@@ -333,7 +364,138 @@ class HelperService:
         if request.backend == BACKEND_IPSEC:
             self._connect_ipsec(request, credentials)
             return
+        if request.backend == BACKEND_OPENCONNECT:
+            self._connect_openconnect(request, credentials)
+            return
         self._connect_openfortivpn(request)
+
+    def _connect_openconnect(
+        self, request: ConnectRequest, credentials: IpsecCredentials | OpenConnectCredentials | None
+    ) -> None:
+        """Launch an optional system OpenConnect, with no credentials in argv or raw logs."""
+        if not isinstance(credentials, OpenConnectCredentials):
+            raise HelperError("OPENCONNECT_CREDENTIALS", "Enter the SSL VPN username and password.")
+        config = None
+        process = None
+        try:
+            if (
+                request.auth_mode != "standard"
+                or request.trusted_certificate_fingerprint
+                or request.dns
+            ):
+                raise HelperError(
+                    "INVALID_PROFILE",
+                    "OpenConnect requires username/password, system CA trust and system VPN DNS.",
+                )
+            exe, script = resolve_openconnect()
+            config = create_username_config(credentials)
+            argv = build_openconnect_argv(exe, script, config, request.gateway, request.port)
+            password = credentials.password + "\n"
+            self._cert_parser.reset()
+            self._saml = False
+            self._connected_emitted = False
+            self._ipsec_cancel.clear()
+            process = self._openconnect_factory(
+                argv,
+                self._on_openconnect_output,
+                self._on_exit,
+                env=OPENCONNECT_ENV,
+                stdin_text=password,
+            )
+            del password
+            with self._lock:
+                self._openconnect_active = True
+                self._openconnect_configured = False
+                self._openconnect_config = config
+                self._openconnect_transport = None
+                self._openconnect_counters = None
+                self._openconnect_counters_at = 0.0
+                self._openconnect_error = None
+                self._process = process
+                self._argv = tuple(argv)
+            process.start()
+            if process.poll() is None:
+                self._emit(
+                    HelperEvent(
+                        kind=HelperEventKind.STARTED,
+                        pid=process.pid,
+                        argv=tuple(argv),
+                        selected_executable=exe,
+                        backend=BACKEND_OPENCONNECT,
+                        state="starting",
+                    )
+                )
+        except Exception as exc:
+            if process is not None and process.poll() is None:
+                process.terminate()
+            if config is not None:
+                config.unlink(missing_ok=True)
+            with self._lock:
+                self._openconnect_active = False
+                self._openconnect_config = None
+                self._process = None
+                self._argv = ()
+            if isinstance(exc, OSError):
+                raise HelperError(
+                    "OPENCONNECT_START_FAILED", "OpenConnect failed to start."
+                ) from None
+            raise
+        finally:
+            credentials.wipe()
+
+    def _on_openconnect_output(self, line: str) -> None:
+        # Never expose raw auth forms, cookies, usernames, or server-controlled output.
+        transport = parse_transport_report(line)
+        if transport is not None:
+            with self._lock:
+                if not self._openconnect_active:
+                    return
+                self._openconnect_configured = True
+                changed = transport != self._openconnect_transport
+                self._openconnect_transport = transport
+                connected = transport != "unknown" and not self._connected_emitted
+                if connected:
+                    self._connected_emitted = True
+                    config = self._openconnect_config
+                    self._openconnect_config = None
+                else:
+                    config = None
+            if config is not None:
+                config.unlink(missing_ok=True)
+            if changed:
+                label = {"dtls": "DTLS (UDP)", "tls": "TLS (TCP)", "unknown": "unavailable"}[
+                    transport
+                ]
+                self._emit(
+                    HelperEvent(kind=HelperEventKind.LOG, line=f"OpenConnect transport: {label}")
+                )
+            self._emit(
+                HelperEvent(
+                    kind=HelperEventKind.CONNECTED if connected else HelperEventKind.SSL_TRANSPORT,
+                    backend=BACKEND_OPENCONNECT,
+                    ssl_transport=transport,
+                )
+            )
+            return
+        counters = parse_counters(line)
+        if counters is not None:
+            with self._lock:
+                if self._openconnect_active:
+                    self._openconnect_counters = counters
+                    self._openconnect_counters_at = time.monotonic()
+            return
+        lowered = line.strip().lower()
+        if "failed verification" in lowered or "certificate verification failed" in lowered:
+            with self._lock:
+                self._openconnect_error = (
+                    "OpenConnect rejected the gateway certificate. Check system CA trust."
+                )
+        elif "authentication failed" in lowered or "login failed" in lowered:
+            with self._lock:
+                self._openconnect_error = (
+                    "OpenConnect authentication failed. Check credentials and "
+                    + "gateway authentication."
+                )
 
     def _connect_openfortivpn(self, request: ConnectRequest) -> None:
         """Start openfortivpn for a validated SSL VPN request."""
@@ -538,6 +700,7 @@ class HelperService:
     def disconnect(self, *, wait: bool = True, grace_seconds: float | None = None) -> None:
         """SIGTERM the process group, then SIGKILL if it does not exit."""
         grace = self._grace_seconds if grace_seconds is None else grace_seconds
+        self._pending_ipsec = None
         self._ipsec_cancel.set()
         self._ipsec_terminate_sa()
         with self._lock:
@@ -568,12 +731,31 @@ class HelperService:
         """Read only the current owned session, never the system IKE daemon."""
         with self._lock:
             process = self._process
-            if not self._connected_emitted or process is None or process.poll() is not None:
+            openconnect = self._openconnect_active
+            if process is None or process.poll() is not None:
+                return None, ()
+            if not self._connected_emitted and not (openconnect and self._openconnect_configured):
                 return None, ()
             files = self._ipsec_files
             swanctl = self._ipsec_swanctl
             vip = self._ssl_vip
             iface = self._ssl_iface
+        if openconnect:
+            stats = getattr(process, "request_stats", None)
+            if callable(stats):
+                try:
+                    stats()
+                except OSError:
+                    pass
+            with self._lock:
+                counters = (
+                    self._openconnect_counters
+                    if self._process is process
+                    and process.poll() is None
+                    and time.monotonic() - self._openconnect_counters_at < 7
+                    else None
+                )
+            return counters, ()
         suites: tuple[str, ...] = ()
         try:
             if files is not None and swanctl:
@@ -701,6 +883,14 @@ class HelperService:
     def _on_exit(self, code: int) -> None:
         with self._lock:
             self._process = None
+            config = self._openconnect_config
+            was_openconnect = self._openconnect_active
+            openconnect_error = self._openconnect_error
+            self._openconnect_config = None
+            self._openconnect_active = False
+            self._openconnect_configured = False
+            self._openconnect_transport = None
+            self._openconnect_counters = None
             argv = self._argv
             self._argv = ()
             runtime = self._ipsec_runtime
@@ -724,9 +914,24 @@ class HelperService:
             self._ssl_vip = None
             self._ssl_iface = None
             self._ssl_dns_applied = False
+        if config is not None:
+            config.unlink(missing_ok=True)
         self._restore_ssl_dns()
         self._finalize_ipsec_teardown(files)
         stop_owned_leftover_charon()
+        if was_openconnect and not connected and not cancelled:
+            self._emit(
+                HelperEvent(
+                    kind=HelperEventKind.ERROR,
+                    code="OPENCONNECT_START_FAILED",
+                    message=openconnect_error
+                    or (
+                        "OpenConnect could not establish the SSL VPN. Check the gateway, "
+                        "certificate, "
+                        "credentials, Fortinet protocol support, and system VPN script."
+                    ),
+                )
+            )
         if should_fail:
             self._emit(
                 HelperEvent(

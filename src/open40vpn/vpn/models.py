@@ -73,6 +73,8 @@ class VpnErrorCode(Enum):
 
     SSO_NOT_SUPPORTED = "sso_not_supported"
     OPENFORTIVPN_MISSING = "openfortivpn_missing"
+    OPENCONNECT_MISSING = "openconnect_missing"
+    OPENCONNECT_CREDENTIALS = "openconnect_credentials"
     FAILED_TO_START = "failed_to_start"
     PERMISSION_DENIED = "permission_denied"
     AUTH_FAILURE = "authentication_failure"
